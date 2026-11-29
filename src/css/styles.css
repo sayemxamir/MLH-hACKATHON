@@ -844,6 +844,19 @@ p { margin: 0; }
   background: var(--surface-card); border: 1px solid var(--border-subtle); color: var(--text-primary);
 }
 .chat-msg.user { align-self: flex-end; background: var(--navy-900); color: #ffffff; border-color: var(--navy-900); }
+/* AI source badge on bot messages */
+.chat-msg-wrapper { display: flex; flex-direction: column; gap: 4px; }
+.chat-msg-source {
+  font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 20px;
+  align-self: flex-start; letter-spacing: 0.03em;
+}
+.chat-msg-source.gemini { background: #e0f2fe; color: #0369a1; }
+.chat-msg-source.mock  { background: #f1f5f9; color: #64748b; }
+/* Thinking animation on status badge */
+@keyframes thinking-pulse {
+  0%, 100% { opacity: 1; } 50% { opacity: 0.4; }
+}
+#agentStatusBadge.thinking { animation: thinking-pulse 1.2s ease-in-out infinite; }
 .chat-presets { padding: 10px 18px 0; margin-top: 0; border-top: 1px solid var(--border-subtle); }
 .chat-input-row { display: flex; gap: 8px; padding: 12px 18px 16px; }
 

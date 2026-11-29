@@ -143,7 +143,13 @@
     UI.el("sidebarBackdrop").classList.remove("show");
   }
 
-  function submitAgentPrompt(rawText) {
+  /**
+   * Submit a prompt to the RAASTA AI Agent.
+   * Tries the real Gemini API (via /api/agent proxy) first;
+   * falls back to the local rule-based orchestrator if the
+   * backend is unavailable or returns an error.
+   */
+  async function submitAgentPrompt(rawText) {
     const query = String(rawText || "").trim();
     if (!query) {
       UI.setInlineError("agentError", "Please type a request for the RAASTA Coordinator.");
@@ -151,27 +157,76 @@
     }
     UI.setInlineError("agentError", "");
     state.messages.push({ who: "user", text: query });
-    UI.el("agentStatusBadge").textContent = "Coordinating...";
+
+    const badge = UI.el("agentStatusBadge");
+    badge.textContent = "Thinking…";
+    badge.classList.add("thinking");
     UI.renderAgent(state);
 
     const basket = LOGIC.calculateBasket(state.cart, DATA.PRODUCTS, DATA.DELIVERY_FEE);
-    const result = LOGIC.runOrchestrator(query, {
-      pickup: state.pickup,
-      destination: state.destination,
-      budgetLimit: state.budgetLimit,
-      basket,
-      incidents: state.incidents,
-      data: DATA
-    });
 
-    setTimeout(() => {
-      UI.el("agentStatusBadge").textContent = "Ready";
+    // ── Try real Gemini API first ────────────────────────────────────────
+    let usedRealAI = false;
+    try {
+      const response = await fetch("/api/agent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query }),
+        signal: AbortSignal.timeout(12000),  // 12 s timeout
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        const aiText = data.text || "";
+        const source = data.source || "unknown";
+
+        if (aiText && source !== "mock" && source !== "mock-fallback") {
+          // Real Gemini response — also run local orchestrator for structured data
+          const localResult = LOGIC.runOrchestrator(query, {
+            pickup: state.pickup,
+            destination: state.destination,
+            budgetLimit: state.budgetLimit,
+            basket,
+            incidents: state.incidents,
+            data: DATA,
+          });
+
+          state.lastAgentResult = localResult.ok ? localResult : { ok: true, agents: [], message: aiText };
+          state.messages.push({
+            who: "bot",
+            text: aiText,
+            badge: "✨ Gemini AI",
+          });
+          usedRealAI = true;
+        }
+      }
+    } catch (_err) {
+      // Network error or timeout — fall through to mock
+    }
+
+    // ── Fallback: local rule-based orchestrator ──────────────────────────
+    if (!usedRealAI) {
+      const result = LOGIC.runOrchestrator(query, {
+        pickup: state.pickup,
+        destination: state.destination,
+        budgetLimit: state.budgetLimit,
+        basket,
+        incidents: state.incidents,
+        data: DATA,
+      });
       if (result.ok) {
         state.lastAgentResult = result;
-        state.messages.push({ who: "bot", text: result.message });
+        state.messages.push({
+          who: "bot",
+          text: result.message,
+          badge: "🔧 Mock Mode",
+        });
       }
-      UI.renderAgent(state);
-    }, 180);
+    }
+
+    badge.textContent = "Ready";
+    badge.classList.remove("thinking");
+    UI.renderAgent(state);
   }
 
   function openDemoModal() {

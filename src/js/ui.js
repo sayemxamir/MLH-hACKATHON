@@ -318,9 +318,18 @@
 
   function renderAgent(state) {
     const msgWrap = el("messages");
-    msgWrap.innerHTML = state.messages
-      .map((m) => `<div class="chat-msg ${m.who === "user" ? "user" : ""}">${escapeHtml(m.text)}</div>`)
-      .join("");
+    msgWrap.innerHTML = state.messages.map((m) => {
+      if (m.who === "user") {
+        return `<div class="chat-msg user">${escapeHtml(m.text)}</div>`;
+      }
+      // Bot message — show source badge if present
+      const badgeLabel = m.badge || "";
+      const isGemini = badgeLabel.includes("Gemini");
+      const badgeHtml = badgeLabel
+        ? `<span class="chat-msg-source ${isGemini ? "gemini" : "mock"}">${escapeHtml(badgeLabel)}</span>`
+        : "";
+      return `<div class="chat-msg-wrapper">${badgeHtml}<div class="chat-msg">${escapeHtml(m.text)}</div></div>`;
+    }).join("");
     msgWrap.scrollTop = msgWrap.scrollHeight;
 
     const result = state.lastAgentResult;
