@@ -122,6 +122,15 @@ test("Daraz search link strips pack sizes and encodes the query", () => {
   assert.equal(LOGIC.darazSearchUrl("Milk & Bread"), "https://www.daraz.pk/catalog/?q=Milk%20%26%20Bread");
 });
 
+test("every product gets a live search link for all 5 stores", () => {
+  const links = LOGIC.storeSearchLinks("Basmati Rice (1 kg)", DATA.STORES);
+  assert.deepEqual(links.map((l) => l.name), ["Daraz", "Naheed", "Al-Fatah", "Metro", "GrocerApp"]);
+  assert.equal(links.find((l) => l.id === "metro").url, "https://www.metro-online.pk/search/Basmati%20Rice");
+  assert.equal(links.find((l) => l.id === "alfatah").url, "https://alfatah.pk/search?q=Basmati%20Rice");
+  assert.ok(links.every((l) => l.url.startsWith("https://") && !l.url.includes("{q}")));
+  assert.deepEqual(LOGIC.storeSearchLinks("Milk", []), []);
+});
+
 test("Google credential payload decodes (including non-ASCII names)", () => {
   require(path.join(__dirname, "..", "src", "js", "auth.js"));
   const AUTH = globalThis.RAASTA.AUTH;

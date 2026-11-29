@@ -184,9 +184,18 @@
     return { url: provider.url, prefilled: false };
   }
 
+  function cleanProductQuery(productName) {
+    return String(productName || "").replace(/\([^)]*\)/g, "").replace(/\s+/g, " ").trim();
+  }
+
   function darazSearchUrl(productName) {
-    const q = String(productName || "").replace(/\([^)]*\)/g, "").trim();
-    return `https://www.daraz.pk/catalog/?q=${encodeURIComponent(q)}`;
+    return `https://www.daraz.pk/catalog/?q=${encodeURIComponent(cleanProductQuery(productName))}`;
+  }
+
+  /** Live search links for one product across all configured stores. */
+  function storeSearchLinks(productName, stores) {
+    const q = encodeURIComponent(cleanProductQuery(productName));
+    return (stores || []).map((s) => ({ id: s.id, name: s.name, url: s.search.replace("{q}", q) }));
   }
 
   function filterProducts(products, query, category) {
@@ -611,6 +620,7 @@
     extractRouteFromQuery,
     bookingLink,
     darazSearchUrl,
+    storeSearchLinks,
     resolveLocation,
     computeRideQuotes,
     filterProducts,

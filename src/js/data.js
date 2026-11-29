@@ -4,6 +4,17 @@ window.RAASTA = window.RAASTA || {};
 window.RAASTA.DATA = {
   DELIVERY_FEE: 80,
 
+  /* Real Pakistani online stores. Each link opens that store's own live search page.
+   * Verified in a headless browser (Nov 2026): all return search results for "milk".
+   * Carrefour (site error) and Imtiaz (404 search page) were left out. */
+  STORES: [
+    { id: "daraz", name: "Daraz", search: "https://www.daraz.pk/catalog/?q={q}" },
+    { id: "naheed", name: "Naheed", search: "https://www.naheed.pk/catalogsearch/result/?q={q}" },
+    { id: "alfatah", name: "Al-Fatah", search: "https://alfatah.pk/search?q={q}" },
+    { id: "metro", name: "Metro", search: "https://www.metro-online.pk/search/{q}" },
+    { id: "grocerapp", name: "GrocerApp", search: "https://grocerapp.pk/search?q={q}" }
+  ],
+
   /* Vehicle categories shown in the UI → provider spec key */
   VEHICLES: {
     Bike: { key: "bike", label: "Bike", speedKmh: 24 },

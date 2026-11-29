@@ -257,7 +257,12 @@
             <div class="product-price">Rs. ${p.price}</div>
             <div class="product-alt">${escapeHtml(p.altStore)}: Rs. ${p.alt} (save Rs. ${p.alt - p.price})</div>
             <button type="button" class="btn btn-secondary btn-sm btn-full" data-add-product="${p.id}">Add to Basket</button>
-            <a class="btn btn-ghost btn-xs btn-full" href="${escapeHtml(root.RAASTA.LOGIC.darazSearchUrl(p.name))}" target="_blank" rel="noopener noreferrer">Check live price on Daraz</a>
+            <div class="store-links">
+              <span class="tiny muted">Live price:</span>
+              ${root.RAASTA.LOGIC.storeSearchLinks(p.name, root.RAASTA.DATA.STORES)
+                .map((s) => `<a class="store-link" href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" data-store="${escapeHtml(s.id)}">${escapeHtml(s.name)}</a>`)
+                .join("")}
+            </div>
           </article>
         `
       )
