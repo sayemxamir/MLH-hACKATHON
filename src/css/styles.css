@@ -47,7 +47,8 @@ html, body {
   color: var(--text-primary);
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  /* clip (not hidden) so the body never becomes a scroll container and the sticky sidebar keeps working */
+  overflow-x: clip;
 }
 
 button, input, select { font: inherit; }
@@ -1148,4 +1149,17 @@ p { margin: 0; }
   .user-name { display: none; }
   .picker-map { height: 260px; }
   .picker-search .btn { flex: 1; }
+}
+
+/* ---------- Layout polish ---------- */
+.page > .section-header:first-child { margin-top: 0; }
+
+@media (max-width: 640px) {
+  .main-content { padding-top: 16px; }
+  .topbar-actions { gap: 6px; flex-shrink: 0; }
+  .topbar-left { min-width: 0; flex: 1; }
+  .page-title { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #startDemoBtn .btn-label { display: none; }
+  #startDemoBtn { padding: 8px 10px; }
+  .user-chip { gap: 4px; }
 }
