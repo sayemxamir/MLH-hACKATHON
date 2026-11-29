@@ -1,0 +1,62 @@
+{
+  "mlh-session-brief": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "py hooks/session_brief.py",
+        "timeout": 10
+      }
+    ]
+  },
+  "mlh-command-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py hooks/command_guard.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "mlh-secret-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py hooks/secret_guard.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "mlh-test-tracker": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py hooks/test_tracker.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "mlh-stop-test-gate": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "py hooks/stop_test_check.py",
+        "timeout": 10
+      }
+    ]
+  }
+}

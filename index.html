@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAASTA — Everyday Mobility, Shopping &amp; Budget Intelligence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="src/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Mobile Sidebar Backdrop -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
+
+    <!-- Sidebar Navigation (Dark Navy) -->
+    <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">R</div>
+          <div class="brand-text">
+            <span class="brand-name">RAASTA</span>
+            <span class="brand-tag">MOVE · SHOP · SAVE</span>
+          </div>
+        </div>
+        <button class="icon-btn mobile-only" id="closeSidebarBtn" type="button" aria-label="Close navigation menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="nav-group-label">WORKSPACE</div>
+      <nav class="nav-list" id="mainNav">
+        <button class="nav-item active" type="button" data-page="home">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          </span>
+          <span class="nav-label">Home Dashboard</span>
+        </button>
+        <button class="nav-item" type="button" data-page="ride">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 17h14M6 17l2-7h8l2 7"/><circle cx="7.5" cy="17.5" r="2"/><circle cx="16.5" cy="17.5" r="2"/><path d="M9 10l1.5-4h3L15 10"/></svg>
+          </span>
+          <span class="nav-label">Ride Comparison</span>
+        </button>
+        <button class="nav-item" type="button" data-page="shop">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 7h14l-1.5 8.5H8L6 4H3"/><circle cx="9.5" cy="19.5" r="1.5"/><circle cx="17.5" cy="19.5" r="1.5"/></svg>
+          </span>
+          <span class="nav-label">Smart Shopping</span>
+        </button>
+        <button class="nav-item" type="button" data-page="roads">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2.2"/></svg>
+          </span>
+          <span class="nav-label">Road Intelligence</span>
+        </button>
+        <button class="nav-item" type="button" data-page="agent">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3.5"/></svg>
+          </span>
+          <span class="nav-label">AI Agent</span>
+        </button>
+        <button class="nav-item" type="button" data-page="budget">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M15 14h3"/></svg>
+          </span>
+          <span class="nav-label">Smart Budget</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sim-badge">
+          <span class="dot-live" aria-hidden="true"></span>
+          <span>SIMULATED DEMO DATA</span>
+        </div>
+        <p>Sample Lahore fares, catalog prices, and rule-based AI orchestration. No real bookings or payments.</p>
+      </div>
+    </aside>
+
+    <!-- Main Workspace (Crisp White Canvas) -->
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-only" id="openSidebarBtn" type="button" aria-label="Open navigation menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div>
+            <div class="eyebrow">PAKISTAN · EVERYDAY INTELLIGENCE</div>
+            <h1 class="page-title" id="pageTitle">Home Dashboard</h1>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <span class="status-pill" title="Prototype environment using illustrative sample data">
+            <span class="dot-live" aria-hidden="true"></span>
+            Demo Sandbox
+          </span>
+          <button class="btn btn-lime btn-sm" id="startDemoBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+            Guided Demo
+          </button>
+        </div>
+      </header>
+
+      <main class="main-content">
+        <!-- SECTION 1: HOME DASHBOARD -->
+        <section class="page active" id="home" aria-labelledby="pageTitle">
+          <div class="hero-card">
+            <div class="hero-content">
+              <div class="hero-kicker">UNIFIED URBAN PLANNER</div>
+              <h2>Move smarter.<br>Shop better. Stay on budget.</h2>
+              <p>Compare sample ride fares, plan a budget-aware grocery basket, review community road alerts, and coordinate everything with one transparent AI workflow.</p>
+
+              <form class="hero-search" id="homeCommandForm" novalidate>
+                <label class="sr-only" for="commandHome">Ask RAASTA to plan a ride, shopping basket, or budget</label>
+                <input id="commandHome" class="input-field input-dark" type="text" placeholder="e.g., Find a ride from UET to Liberty and groceries under Rs. 1,200" />
+                <button class="btn btn-lime" type="submit">Ask RAASTA</button>
+              </form>
+              <div class="inline-error hidden" id="homeCommandError" role="alert"></div>
+
+              <div class="prompt-chips" aria-label="Sample prompts">
+                <button type="button" class="chip" data-prompt="Find the cheapest ride from UET Lahore to Liberty Market and essentials under Rs. 1,200">Ride + Essentials under Rs. 1,200</button>
+                <button type="button" class="chip" data-prompt="Compare fastest ride from Johar Town to Gulberg and check road alerts">Fastest Ride + Road Check</button>
+                <button type="button" class="chip" data-prompt="Build a dairy and bakery basket within Rs. 900">Dairy Basket under Rs. 900</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-header">
+            <div>
+              <h3>Live Workspace Snapshot</h3>
+              <p>Updates dynamically as you select rides, modify your basket, or report incidents.</p>
+            </div>
+            <span class="badge badge-neutral">Lahore Sample Dataset</span>
+          </div>
+
+          <div class="kpi-grid">
+            <article class="kpi-card">
+              <div class="kpi-top">
+                <span class="badge badge-lime">RIDE ESTIMATE</span>
+                <button type="button" class="link-btn" data-nav="ride">Compare</button>
+              </div>
+              <div class="kpi-value" id="homeKpiRide">Rs. 220</div>
+              <div class="kpi-sub" id="homeKpiRideSub">inDrive · Bike (7 min ETA)</div>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-top">
+                <span class="badge badge-info">SMART BASKET</span>
+                <button type="button" class="link-btn" data-nav="shop">Edit basket</button>
+              </div>
+              <div class="kpi-value" id="homeKpiShop">Rs. 0</div>
+              <div class="kpi-sub" id="homeKpiShopSub">0 items · Add products to compare</div>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-top">
+                <span class="badge badge-warn">ROAD ALERTS</span>
+                <button type="button" class="link-btn" data-nav="roads">View map</button>
+              </div>
+              <div class="kpi-value" id="homeKpiRoads">2 reports</div>
+              <div class="kpi-sub">Simulated &amp; community incidents</div>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-top">
+                <span class="badge badge-navy" id="homeKpiBudgetBadge">WITHIN BUDGET</span>
+                <button type="button" class="link-btn" data-nav="budget">Planner</button>
+              </div>
+              <div class="kpi-value" id="homeKpiBudget">Rs. 1,280 left</div>
+              <div class="kpi-sub" id="homeKpiBudgetSub">Out of Rs. 1,500 daily budget</div>
+            </article>
+          </div>
+
+          <div class="section-header">
+            <div>
+              <h3>Core Modules</h3>
+              <p>Jump directly into any module or launch the 6-step Guided Demo.</p>
+            </div>
+          </div>
+
+          <div class="module-grid">
+            <button type="button" class="module-card" data-nav="ride">
+              <div class="module-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 17h14M6 17l2-7h8l2 7"/><circle cx="7.5" cy="17.5" r="2"/><circle cx="16.5" cy="17.5" r="2"/></svg>
+              </div>
+              <strong>Ride Comparison</strong>
+              <span>Compare sample inDrive, Yango, and Bykea fares with Cheapest &amp; Fastest sorting.</span>
+            </button>
+
+            <button type="button" class="module-card" data-nav="shop">
+              <div class="module-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 7h14l-1.5 8.5H8L6 4H3"/><circle cx="9.5" cy="19.5" r="1.5"/><circle cx="17.5" cy="19.5" r="1.5"/></svg>
+              </div>
+              <strong>Smart Shopping</strong>
+              <span>Search groceries &amp; food, manage basket quantities, and track budget fit.</span>
+            </button>
+
+            <button type="button" class="module-card" data-nav="roads">
+              <div class="module-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2.2"/></svg>
+              </div>
+              <strong>Road Intelligence</strong>
+              <span>Interactive OpenStreetMap markers, incident details, and community reporting.</span>
+            </button>
+
+            <button type="button" class="module-card" data-nav="agent">
+              <div class="module-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>
+              </div>
+              <strong>AI Agent</strong>
+              <span>Multi-agent coordinator explaining choices, total cost, and potential savings.</span>
+            </button>
+
+            <button type="button" class="module-card" data-nav="budget">
+              <div class="module-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M15 14h3"/></svg>
+              </div>
+              <strong>Smart Budget</strong>
+              <span>Combine rides + shopping + delivery and get lower-cost swap suggestions.</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- SECTION 2: RIDE COMPARISON -->
+        <section class="page" id="ride">
+          <div class="section-header">
+            <div>
+              <h3>Ride Comparison</h3>
+              <p>Compare illustrative inDrive, Yango, and Bykea options for your route.</p>
+            </div>
+            <span class="badge badge-lime">SIMULATED QUOTES</span>
+          </div>
+
+          <div class="card">
+            <form id="rideForm" class="ride-form" novalidate>
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="pickup">Pickup location</label>
+                  <input class="input-field" id="pickup" type="text" value="UET Lahore" list="lahoreLocations" required />
+                </div>
+                <div class="form-field">
+                  <label for="destination">Destination</label>
+                  <input class="input-field" id="destination" type="text" value="Liberty Market, Lahore" list="lahoreLocations" required />
+                </div>
+                <div class="form-field">
+                  <label for="rideType">Vehicle type</label>
+                  <select class="input-field" id="rideType">
+                    <option value="Bike">Bike</option>
+                    <option value="Car">Car</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="ridePriority">Sort / Priority</label>
+                  <select class="input-field" id="ridePriority">
+                    <option value="balanced">Best balance</option>
+                    <option value="cheapest">Cheapest fare</option>
+                    <option value="fastest">Fastest pickup</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-footer">
+                <div class="filter-pills" role="group" aria-label="Quick ride filters">
+                  <button type="button" class="pill-toggle active" data-ride-sort="balanced">Best Balance</button>
+                  <button type="button" class="pill-toggle" data-ride-sort="cheapest">Cheapest</button>
+                  <button type="button" class="pill-toggle" data-ride-sort="fastest">Fastest</button>
+                </div>
+                <button class="btn btn-navy" type="submit">Compare Rides</button>
+              </div>
+              <div class="inline-error hidden" id="rideError" role="alert"></div>
+            </form>
+            <datalist id="lahoreLocations">
+              <option value="UET Lahore"></option>
+              <option value="Liberty Market, Lahore"></option>
+              <option value="Gulberg III, Lahore"></option>
+              <option value="Johar Town, Lahore"></option>
+              <option value="Mall Road, Lahore"></option>
+              <option value="DHA Phase 5, Lahore"></option>
+              <option value="Kalma Chowk, Lahore"></option>
+            </datalist>
+          </div>
+
+          <div class="section-header">
+            <div>
+              <h3>Available Options</h3>
+              <p id="rideRouteSummary">Route: UET Lahore → Liberty Market, Lahore · Bike</p>
+            </div>
+            <span class="badge badge-neutral" id="rideSavingsBadge">Sorted by Best balance</span>
+          </div>
+
+          <div class="stack" id="rideResults"></div>
+
+          <div class="notice-banner" role="note">
+            <strong>Simulated Estimates Only:</strong> Live provider APIs are not connected. Selecting an option updates your Smart Budget estimate; use the external provider links to confirm actual fares and book.
+          </div>
+        </section>
+
+        <!-- SECTION 3: SMART SHOPPING -->
+        <section class="page" id="shop">
+          <div class="section-header">
+            <div>
+              <h3>Smart Shopping</h3>
+              <p>Search sample essentials and groceries, compare store prices, and build a budget-aware basket.</p>
+            </div>
+            <span class="badge badge-info">SAMPLE CATALOG</span>
+          </div>
+
+          <div class="card">
+            <div class="form-grid form-grid-2">
+              <div class="form-field">
+                <label for="productSearch">Search products</label>
+                <input id="productSearch" class="input-field" type="search" placeholder="Search milk, eggs, burger, oil..." />
+              </div>
+              <div class="form-field">
+                <label for="category">Category</label>
+                <select id="category" class="input-field">
+                  <option value="All">All categories</option>
+                  <option value="Dairy">Dairy</option>
+                  <option value="Bakery">Bakery</option>
+                  <option value="Essentials">Essentials</option>
+                  <option value="Produce">Produce</option>
+                  <option value="Food">Food</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="shop-layout">
+            <div>
+              <div class="product-grid" id="productGrid"></div>
+            </div>
+
+            <aside class="card cart-panel" aria-label="Shopping basket">
+              <div class="cart-header">
+                <div>
+                  <h4>Your Basket</h4>
+                  <p class="muted tiny" id="cartCountLabel">0 items selected</p>
+                </div>
+                <button class="btn btn-ghost btn-xs" id="clearCartBtn" type="button">Clear</button>
+              </div>
+
+              <div id="cartItems" class="cart-items"></div>
+
+              <div class="cart-summary">
+                <div class="summary-row"><span>Subtotal</span><strong id="cartSubtotal">Rs. 0</strong></div>
+                <div class="summary-row"><span>Estimated delivery</span><strong id="cartDelivery">Rs. 0</strong></div>
+                <div class="summary-row savings-row"><span>Store comparison savings</span><strong id="cartSavings">Rs. 0</strong></div>
+                <div class="summary-row total-row"><span>Estimated total</span><strong id="cartTotal">Rs. 0</strong></div>
+
+                <div class="budget-fit-box" id="shopBudgetFit">
+                  <div class="row-between tiny">
+                    <span>Budget fit (after ride)</span>
+                    <strong id="shopBudgetFitLabel">Within budget</strong>
+                  </div>
+                  <div class="progress-track"><div class="progress-fill" id="shopBudgetBar" style="width: 0%"></div></div>
+                  <p class="tiny muted" id="shopBudgetNote">Set your total budget in Smart Budget.</p>
+                </div>
+
+                <button class="btn btn-navy btn-full" id="checkoutDemoBtn" type="button">Review Demo Order Summary</button>
+              </div>
+            </aside>
+          </div>
+
+          <div class="notice-banner" role="note">
+            <strong>Sample Store Data:</strong> Catalog items, store comparisons, and delivery fees are illustrative only. No live inventory or real payment checkout is connected.
+          </div>
+        </section>
+
+        <!-- SECTION 4: ROAD INTELLIGENCE -->
+        <section class="page" id="roads">
+          <div class="section-header">
+            <div>
+              <h3>Road Intelligence</h3>
+              <p>Inspect sample corridor incidents on OpenStreetMap or submit an unverified community report.</p>
+            </div>
+            <span class="badge badge-warn">SIMULATED + COMMUNITY</span>
+          </div>
+
+          <div class="roads-layout">
+            <div class="card map-card">
+              <div class="map-toolbar">
+                <div class="filter-pills" id="roadCategoryFilter" role="group" aria-label="Filter map incidents">
+                  <button type="button" class="pill-toggle active" data-road-filter="All">All</button>
+                  <button type="button" class="pill-toggle" data-road-filter="Heavy traffic">Traffic</button>
+                  <button type="button" class="pill-toggle" data-road-filter="Road blocked">Blocked</button>
+                  <button type="button" class="pill-toggle" data-road-filter="Construction">Construction</button>
+                  <button type="button" class="pill-toggle" data-road-filter="Waterlogging">Waterlogging</button>
+                </div>
+                <button type="button" class="btn btn-ghost btn-xs" id="recenterMapBtn">Reset View</button>
+              </div>
+
+              <div id="map" class="map-canvas" aria-label="Lahore interactive road intelligence map">
+                <div class="map-fallback">
+                  <strong>Interactive Map Loading</strong>
+                  <span>OpenStreetMap tiles require internet access. Incident list and reporting remain available below.</span>
+                </div>
+              </div>
+
+              <div class="selected-incident-card" id="selectedIncidentCard">
+                <div class="tiny muted">Click any map marker or incident card to inspect route impact and verification status.</div>
+              </div>
+            </div>
+
+            <div class="stack">
+              <div class="card">
+                <h4>Report a Road Incident</h4>
+                <form id="incidentForm" novalidate>
+                  <div class="form-field">
+                    <label for="incidentLocation">Location / road</label>
+                    <input class="input-field" id="incidentLocation" type="text" placeholder="e.g., Canal Road, Kalma Chowk" value="Canal Road, Lahore" list="lahoreLocations" required />
+                  </div>
+                  <div class="form-grid form-grid-2" style="margin-top: 12px;">
+                    <div class="form-field">
+                      <label for="incidentType">Category</label>
+                      <select class="input-field" id="incidentType">
+                        <option value="Heavy traffic">Heavy traffic</option>
+                        <option value="Road blocked">Road blocked</option>
+                        <option value="Waterlogging">Waterlogging</option>
+                        <option value="Construction">Construction</option>
+                        <option value="Accident reported">Accident reported</option>
+                      </select>
+                    </div>
+                    <div class="form-field">
+                      <label for="incidentSeverity">Severity</label>
+                      <select class="input-field" id="incidentSeverity">
+                        <option value="Moderate">Moderate</option>
+                        <option value="High">High</option>
+                        <option value="Low">Low</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="form-field" style="margin-top: 12px;">
+                    <label for="incidentNote">Details (optional)</label>
+                    <input class="input-field" id="incidentNote" type="text" placeholder="e.g., Single lane open near underpass" />
+                  </div>
+                  <div class="inline-error hidden" id="incidentError" role="alert"></div>
+                  <button class="btn btn-navy btn-full" style="margin-top: 14px;" type="submit">Submit Community Report</button>
+                </form>
+              </div>
+
+              <div class="card">
+                <div class="row-between" style="margin-bottom: 12px;">
+                  <h4>Incident Feed</h4>
+                  <span class="badge badge-neutral" id="incidentCountBadge">2 active</span>
+                </div>
+                <div class="stack" id="incidentList"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="notice-banner" role="note">
+            <strong>Data Distinction:</strong> Map tiles come from OpenStreetMap. Markers distinguish between <strong>Simulated Demo Incidents</strong> and <strong>Unverified User Reports</strong>; neither represents live verified traffic authority data.
+          </div>
+        </section>
+
+        <!-- SECTION 5: AI AGENT -->
+        <section class="page" id="agent">
+          <div class="section-header">
+            <div>
+              <h3>RAASTA AI Agent</h3>
+              <p>Central orchestrator routing your request across Mobility, Shopping, Road, and Budget agents.</p>
+            </div>
+            <span class="badge badge-lime">SIMULATED ORCHESTRATOR</span>
+          </div>
+
+          <div class="agent-grid">
+            <div class="card chat-card">
+              <div class="chat-header">
+                <div class="agent-avatar" aria-hidden="true">AI</div>
+                <div>
+                  <strong>RAASTA Coordinator</strong>
+                  <div class="tiny muted">Detects intent · Coordinates modules · Explains savings</div>
+                </div>
+                <span class="badge badge-info" id="agentStatusBadge" style="margin-left: auto;">Ready</span>
+              </div>
+
+              <div class="chat-messages" id="messages" aria-live="polite"></div>
+
+              <div class="prompt-chips chat-presets" aria-label="Quick AI scenarios">
+                <button type="button" class="chip chip-light" data-agent-prompt="I am at UET Lahore going to Liberty Market. Find the cheapest ride, check road alerts, and suggest groceries under Rs. 1,100.">Full Day Plan (Rs. 1,100)</button>
+                <button type="button" class="chip chip-light" data-agent-prompt="Compare the fastest ride from Johar Town to Gulberg">Mobility Only</button>
+                <button type="button" class="chip chip-light" data-agent-prompt="Suggest breakfast items from dairy and bakery under Rs. 650">Shopping Only</button>
+              </div>
+
+              <form class="chat-input-row" id="agentForm" novalidate>
+                <label class="sr-only" for="agentInput">Ask the RAASTA AI Coordinator</label>
+                <input class="input-field" id="agentInput" type="text" placeholder="Ask RAASTA to plan a ride, shopping basket, road check, or budget..." />
+                <button class="btn btn-navy" type="submit">Coordinate</button>
+              </form>
+              <div class="inline-error hidden" id="agentError" role="alert"></div>
+            </div>
+
+            <div class="stack">
+              <div class="card">
+                <h4>Coordinated Sub-Agents</h4>
+                <p class="tiny muted" style="margin-top: 4px;">Only relevant agents activate per request.</p>
+                <div class="agent-steps" id="agentSteps">
+                  <div class="agent-step" data-agent-key="mobility">
+                    <span class="step-index">01</span>
+                    <div><strong>Mobility Agent</strong><small>Waiting for request</small></div>
+                  </div>
+                  <div class="agent-step" data-agent-key="shopping">
+                    <span class="step-index">02</span>
+                    <div><strong>Shopping Agent</strong><small>Waiting for request</small></div>
+                  </div>
+                  <div class="agent-step" data-agent-key="roads">
+                    <span class="step-index">03</span>
+                    <div><strong>Road Agent</strong><small>Waiting for request</small></div>
+                  </div>
+                  <div class="agent-step" data-agent-key="budget">
+                    <span class="step-index">04</span>
+                    <div><strong>Budget Agent</strong><small>Waiting for request</small></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card" id="agentStructuredResult">
+                <h4>Structured Recommendation</h4>
+                <p class="tiny muted">Submit a prompt to view coordinated cost breakdown, reasoning, and estimated savings.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="notice-banner" role="note">
+            <strong>Simulated AI Notice:</strong> This orchestrator uses deterministic rule-based intent analysis over RAASTA's sample dataset. No external LLM calls, real bookings, or real purchases are executed.
+          </div>
+        </section>
+
+        <!-- SECTION 6: SMART BUDGET -->
+        <section class="page" id="budget">
+          <div class="section-header">
+            <div>
+              <h3>Smart Budget</h3>
+              <p>Combine your active ride estimate, shopping basket, and delivery fee against one spending cap.</p>
+            </div>
+            <span class="badge badge-navy">DYNAMIC PLANNER</span>
+          </div>
+
+          <div class="budget-layout">
+            <div class="card">
+              <h4>Daily Spending Cap &amp; Breakdown</h4>
+              <div class="form-field" style="margin-top: 14px;">
+                <label for="budgetLimit">Available budget (PKR)</label>
+                <input class="input-field" type="number" id="budgetLimit" value="1500" min="0" step="50" />
+                <div class="inline-error hidden" id="budgetError" role="alert"></div>
+              </div>
+
+              <div class="breakdown-list">
+                <div class="summary-row">
+                  <span>Selected ride (<span id="budgetRideLabel">inDrive · Bike</span>)</span>
+                  <strong id="budgetRide">Rs. 220</strong>
+                </div>
+                <div class="summary-row">
+                  <span>Shopping basket (<span id="budgetShopCount">0 items</span>)</span>
+                  <strong id="budgetShop">Rs. 0</strong>
+                </div>
+                <div class="summary-row">
+                  <span>Estimated delivery</span>
+                  <strong id="budgetDelivery">Rs. 0</strong>
+                </div>
+                <div class="summary-row total-row">
+                  <span>Combined estimated total</span>
+                  <strong id="budgetTotal">Rs. 220</strong>
+                </div>
+                <div class="summary-row">
+                  <span>Remaining budget</span>
+                  <strong id="budgetRemaining">Rs. 1,280</strong>
+                </div>
+              </div>
+
+              <div class="progress-track"><div class="progress-fill" id="budgetFill" style="width: 15%"></div></div>
+              <div class="row-between" style="margin-top: 10px;">
+                <span class="badge badge-lime" id="budgetStatus">Within budget</span>
+                <span class="tiny muted" id="budgetPctLabel">15% used</span>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="row-between">
+                <h4>Budget Optimizer</h4>
+                <span class="badge badge-neutral">AUTO-ADVISOR</span>
+              </div>
+              <div id="budgetAdvice" class="advice-box" style="margin-top: 14px;"></div>
+              <div id="budgetSuggestions" class="stack" style="margin-top: 14px;"></div>
+              <div class="row-gap" style="margin-top: 16px;">
+                <button class="btn btn-secondary btn-sm" type="button" data-nav="ride">Adjust Ride</button>
+                <button class="btn btn-secondary btn-sm" type="button" data-nav="shop">Adjust Basket</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Mobile Bottom Quick Nav -->
+    <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Quick navigation">
+      <button type="button" class="mobile-nav-item active" data-page="home">Home</button>
+      <button type="button" class="mobile-nav-item" data-page="ride">Rides</button>
+      <button type="button" class="mobile-nav-item" data-page="shop">Shop</button>
+      <button type="button" class="mobile-nav-item" data-page="roads">Roads</button>
+      <button type="button" class="mobile-nav-item" data-page="agent">Agent</button>
+      <button type="button" class="mobile-nav-item" data-page="budget">Budget</button>
+    </nav>
+  </div>
+
+  <!-- Guided Demo Modal (6 Steps: Next, Previous, Skip, Finish) -->
+  <div class="modal-backdrop" id="demoModal" role="dialog" aria-modal="true" aria-labelledby="demoTitle">
+    <div class="modal-card">
+      <div class="row-between">
+        <span class="eyebrow" id="demoStepEyebrow">GUIDED DEMO · STEP 1 OF 6</span>
+        <button class="btn btn-ghost btn-xs" id="demoSkipBtn" type="button">Skip tour</button>
+      </div>
+      <h2 id="demoTitle">Welcome to RAASTA</h2>
+      <div class="demo-progress" id="demoProgress" aria-hidden="true"></div>
+      <p class="demo-body" id="demoText"></p>
+      <div class="notice-banner" id="demoNote"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="demoPrevBtn" type="button">Previous</button>
+        <button class="btn btn-lime" id="demoNextBtn" type="button">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generic Details / Demo Checkout Modal (replaces browser alert()) -->
+  <div class="modal-backdrop" id="infoModal" role="dialog" aria-modal="true" aria-labelledby="infoModalTitle">
+    <div class="modal-card">
+      <div class="row-between">
+        <span class="eyebrow" id="infoModalEyebrow">DETAILS</span>
+        <button class="icon-btn" id="closeInfoModalBtn" type="button" aria-label="Close modal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <h2 id="infoModalTitle">Option Details</h2>
+      <div id="infoModalBody" class="demo-body"></div>
+      <div class="modal-actions" id="infoModalActions"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-region" id="toastRegion" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script defer src="src/js/data.js"></script>
+  <script defer src="src/js/logic.js"></script>
+  <script defer src="src/js/state.js"></script>
+  <script defer src="src/js/map.js"></script>
+  <script defer src="src/js/ui.js"></script>
+  <script defer src="src/js/app.js"></script>
+</body>
+</html>
