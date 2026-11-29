@@ -436,67 +436,42 @@
 
     const basket = LOGIC.calculateBasket(state.cart, DATA.PRODUCTS, DATA.DELIVERY_FEE);
 
-    // ── Try real Gemini API first ────────────────────────────────────────
+    // 1) RAASTA's own agents compute the plan from app data (always runs, always the source of numbers).
+    const localResult = LOGIC.runOrchestrator(query, {
+      pickup: tripFrom(),
+      destination: tripTo(),
+      roadOpts: roadOpts(),
+      budgetLimit: state.budgetLimit,
+      basket,
+      incidents: state.incidents,
+      routeAssessment: currentRouteAssessment(),
+      data: DATA,
+    });
+    if (localResult.ok) state.lastAgentResult = localResult;
+
+    // 2) Gemini (server-side, key never in the browser) explains that plan in plain language.
     let usedRealAI = false;
     try {
       const response = await fetch("/api/agent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query }),
-        signal: AbortSignal.timeout(12000),  // 12 s timeout
+        body: JSON.stringify({ query, context: localResult.ok ? localResult.message : "" }),
+        signal: AbortSignal.timeout(12000),
       });
-
       if (response.ok) {
         const data = await response.json();
-        const aiText = data.text || "";
-        const source = data.source || "unknown";
-
-        if (aiText && source !== "mock" && source !== "mock-fallback") {
-          // Real Gemini response — also run local orchestrator for structured data
-          const localResult = LOGIC.runOrchestrator(query, {
-            pickup: tripFrom(),
-            destination: tripTo(),
-            roadOpts: roadOpts(),
-            budgetLimit: state.budgetLimit,
-            basket,
-            incidents: state.incidents,
-            routeAssessment: currentRouteAssessment(),
-            data: DATA,
-          });
-
-          state.lastAgentResult = localResult.ok ? localResult : { ok: true, agents: [], message: aiText };
-          state.messages.push({
-            who: "bot",
-            text: aiText,
-            badge: "✨ Gemini AI",
-          });
+        if (data.text && data.source === "gemini") {
+          state.messages.push({ who: "bot", text: data.text, badge: "✨ Gemini AI" });
           usedRealAI = true;
         }
       }
     } catch (_err) {
-      // Network error or timeout — fall through to mock
+      // Network error or timeout: use the local plan text below.
     }
 
-    // ── Fallback: local rule-based orchestrator ──────────────────────────
-    if (!usedRealAI) {
-      const result = LOGIC.runOrchestrator(query, {
-        pickup: tripFrom(),
-        destination: tripTo(),
-        roadOpts: roadOpts(),
-        budgetLimit: state.budgetLimit,
-        basket,
-        incidents: state.incidents,
-        routeAssessment: currentRouteAssessment(),
-        data: DATA,
-      });
-      if (result.ok) {
-        state.lastAgentResult = result;
-        state.messages.push({
-          who: "bot",
-          text: result.message,
-          badge: "🔧 Mock Mode",
-        });
-      }
+    // 3) Fallback: show the orchestrator's own plan text.
+    if (!usedRealAI && localResult.ok) {
+      state.messages.push({ who: "bot", text: localResult.message, badge: "RAASTA agents" });
     }
 
     badge.textContent = "Ready";

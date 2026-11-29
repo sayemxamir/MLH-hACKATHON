@@ -14,25 +14,22 @@ Runs on http://localhost:5500
 import http.server
 import json
 import os
-import urllib.request
-import urllib.error
-import urllib.parse
 import socketserver
 from pathlib import Path
+
+# One shared Gemini implementation for local dev and Vercel (api/agent.py).
+from api.agent import ask_gemini, parse_request
 
 # ---------------------------------------------------------------------------
 # Config
 # ---------------------------------------------------------------------------
-PORT = 5500
-GEMINI_API_URL = (
-    "https://generativelanguage.googleapis.com/v1beta/models/"
-    "gemini-2.0-flash:generateContent"
-)
+PORT = int(os.environ.get("PORT", "5500"))
+ROOT_DIR = Path(__file__).resolve().parent
 
 # ---------------------------------------------------------------------------
 # Load .env (simple parser — no external deps)
 # ---------------------------------------------------------------------------
-def load_env(path: str = ".env") -> None:
+def load_env(path: Path = ROOT_DIR / ".env") -> None:
     """Load key=value pairs from .env into os.environ (skip if file missing)."""
     env_file = Path(path)
     if not env_file.exists():
@@ -57,26 +54,7 @@ _raw_key = os.environ.get("GEMINI_API_KEY", "")
 GEMINI_API_KEY = _raw_key if (_raw_key and not _raw_key.startswith("your_")) else ""
 
 
-# ---------------------------------------------------------------------------
-# RAASTA system prompt
-# ---------------------------------------------------------------------------
-SYSTEM_PROMPT = """You are the RAASTA AI Agent — an intelligent urban mobility and smart shopping assistant for Lahore, Pakistan.
-
-Your role is to help users:
-1. Compare ride options (inDrive, Yango, Bykea) with estimated fares and ETAs
-2. Find affordable products at local shops (Utility Store, Carrefour, Metro)
-3. Check road conditions and incident reports in Lahore
-4. Optimize their combined travel + shopping budget
-
-Guidelines:
-- Always respond in a helpful, concise manner
-- Provide specific estimates in Pakistani Rupees (Rs.)
-- Mention Lahore neighborhoods (DHA, Gulberg, Johar Town, etc.) when relevant
-- If asked about rides, suggest cheapest and fastest options
-- If asked about shopping, suggest value-for-money products
-- Always clarify these are estimates / simulated data for demonstration
-- Keep responses under 150 words unless detail is explicitly requested
-- Format key data as bullet points when listing options"""
+# The Gemini system prompt lives in api/agent.py (shared with Vercel).
 
 
 # ---------------------------------------------------------------------------
@@ -119,78 +97,24 @@ class RASTAHandler(http.server.SimpleHTTPRequestHandler):
             self._json_response(400, {"error": f"Bad request: {e}"})
             return
 
-        if not isinstance(data, dict):
-            self._json_response(400, {"error": "JSON object expected"})
-            return
-        query = str(data.get("query") or "").strip()
-        if not query:
-            self._json_response(400, {"error": "query is required"})
-            return
-        if len(query) > 1000:
-            self._json_response(400, {"error": "query must be 1000 characters or fewer"})
+        query, context, error = parse_request(json.dumps(data).encode("utf-8"))
+        if error:
+            self._json_response(400, {"error": error})
             return
 
         if not GEMINI_API_KEY:
-            # Mock fallback — no API key configured
-            self._json_response(200, {
-                "text": self._mock_response(query),
-                "source": "mock",
-            })
+            # No key configured: the browser falls back to its rule-based orchestrator.
+            self._json_response(200, {"text": self._mock_response(query), "source": "mock"})
             return
 
-        # Build Gemini request
-        payload = {
-            "contents": [
-                {
-                    "role": "user",
-                    "parts": [{"text": f"{SYSTEM_PROMPT}\n\nUser query: {query}"}],
-                }
-            ],
-            "generationConfig": {
-                "temperature": 0.7,
-                "maxOutputTokens": 512,
-                "topP": 0.9,
-            },
-        }
-
-        # Send the key as a header, not in the URL, so it cannot leak via logged URLs.
-        req = urllib.request.Request(
-            GEMINI_API_URL,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "x-goog-api-key": GEMINI_API_KEY,
-            },
-            method="POST",
-        )
-
-        try:
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                result = json.loads(resp.read().decode("utf-8"))
-            text = (
-                result.get("candidates", [{}])[0]
-                .get("content", {})
-                .get("parts", [{}])[0]
-                .get("text", "No response from Gemini.")
-            )
-            self._json_response(200, {"text": text, "source": "gemini"})
-
-        except urllib.error.HTTPError as e:
-            err_body = e.read().decode("utf-8", errors="replace")
-            print(f"[RAASTA] Gemini HTTPError {e.code}: {err_body[:300]}")
-            # Graceful fallback
+        text, source, model = ask_gemini(query, context, GEMINI_API_KEY)
+        if source == "gemini":
+            self._json_response(200, {"text": text, "source": "gemini", "model": model})
+        else:
             self._json_response(200, {
                 "text": self._mock_response(query),
                 "source": "mock-fallback",
-                "warning": f"Gemini API error {e.code} — using mock response",
-            })
-
-        except Exception as e:  # noqa: BLE001
-            print(f"[RAASTA] Gemini error: {e}")
-            self._json_response(200, {
-                "text": self._mock_response(query),
-                "source": "mock-fallback",
-                "warning": str(e),
+                "warning": "Gemini unavailable — using local plan",
             })
 
     # ------------------------------------------------------------------
