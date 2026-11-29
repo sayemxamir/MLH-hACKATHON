@@ -4,6 +4,13 @@ window.RAASTA = window.RAASTA || {};
 window.RAASTA.DATA = {
   DELIVERY_FEE: 80,
 
+  /* Vehicle categories shown in the UI → provider spec key */
+  VEHICLES: {
+    Bike: { key: "bike", label: "Bike", speedKmh: 24 },
+    Car: { key: "car", label: "Economy car", speedKmh: 20 },
+    Standard: { key: "standard", label: "Standard car", speedKmh: 20 }
+  },
+
   PAGE_TITLES: {
     home: "Home Dashboard",
     ride: "Ride Comparison",
@@ -30,24 +37,29 @@ window.RAASTA.DATA = {
       name: "inDrive",
       logo: "iD",
       url: "https://indrive.com/",
-      bike: { baseFare: 220, eta: 7, note: "Negotiable peer-offer estimate" },
-      car: { baseFare: 480, eta: 9, note: "Standard AC sedan estimate" }
+      negotiable: true,
+      /* Estimated rates (not official): fare = base + perKm × road km, never below min */
+      bike: { base: 60, perKm: 22, min: 120, eta: 7, note: "You offer a price; drivers accept or counter" },
+      car: { base: 150, perKm: 50, min: 300, eta: 9, note: "Economy AC car · negotiable" },
+      standard: { base: 200, perKm: 65, min: 400, eta: 11, note: "Comfort sedan · negotiable" }
     },
     {
       id: "yango",
       name: "Yango",
       logo: "YG",
       url: "https://yango.com/",
-      bike: { baseFare: 270, eta: 4, note: "Fastest dispatch in demo area" },
-      car: { baseFare: 560, eta: 5, note: "Priority AC car dispatch" }
+      bike: { base: 70, perKm: 25, min: 130, eta: 4, note: "Fixed upfront price shown in app" },
+      car: { base: 170, perKm: 55, min: 320, eta: 5, note: "Economy AC car · upfront price" },
+      standard: { base: 220, perKm: 70, min: 450, eta: 7, note: "Comfort class · upfront price" }
     },
     {
       id: "bykea",
       name: "Bykea",
       logo: "BK",
       url: "https://bykea.com/",
-      bike: { baseFare: 240, eta: 6, note: "Fixed-tier bike estimate" },
-      car: null
+      bike: { base: 50, perKm: 24, min: 110, eta: 6, note: "Fixed-tier bike fare" },
+      car: null,
+      standard: null
     }
   ],
 
@@ -87,8 +99,30 @@ window.RAASTA.DATA = {
       time: "22 min ago",
       lat: 31.5590,
       lng: 74.3310
+    },
+    {
+      id: "inc-3",
+      loc: "Kalma Chowk, Lahore",
+      type: "Accident reported",
+      severity: "Moderate",
+      sourceType: "simulated",
+      status: "Simulated demo incident",
+      note: "Two-vehicle collision, one lane closed near the flyover.",
+      time: "35 min ago",
+      lat: 31.5034,
+      lng: 74.3318
     }
   ],
+
+  /* Scenario applied when the Guided Demo starts, so every run looks the same */
+  DEMO_SCENARIO: {
+    pickup: "UET Lahore",
+    destination: "Liberty Market, Lahore",
+    rideType: "Bike",
+    budgetLimit: 1200,
+    cart: { 1: 1, 2: 1, 3: 1 },
+    agentPrompt: "I am at UET Lahore going to Liberty Market. Find the cheapest ride, check road alerts, and keep groceries under Rs. 1,200."
+  },
 
   DEMO_TOUR: [
     {
@@ -101,36 +135,40 @@ window.RAASTA.DATA = {
     {
       stepLabel: "STEP 2 OF 6 · MOBILITY",
       title: "Compare Ride Options",
-      text: "Compare sample inDrive, Yango, and Bykea fares side by side. Filter by Cheapest, Fastest, or Best balance, switch between Bike and Car, and select a ride to sync directly with your budget.",
+      text: "For UET Lahore → Liberty Market (Bike), RAASTA compares inDrive, Yango and Bykea, sorts by cheapest fare, and marks the Cheapest and Fastest options with the price gap between them.",
       note: "Provider links open official public sites for live confirmation; RAASTA does not place real ride bookings.",
-      page: "ride"
+      page: "ride",
+      action: "ride"
     },
     {
-      stepLabel: "STEP 3 OF 6 · SHOPPING",
-      title: "Build a Budget-Aware Basket",
-      text: "Search items across Dairy, Bakery, Produce, Essentials, and Food. Adjust quantities, track store comparison savings, and watch delivery and budget fit update in real time.",
-      note: "Demo checkout displays a summary without processing real payments.",
-      page: "shop"
-    },
-    {
-      stepLabel: "STEP 4 OF 6 · ROADS",
+      stepLabel: "STEP 3 OF 6 · ROADS",
       title: "Check Road Intelligence",
-      text: "Inspect sample corridor markers on OpenStreetMap, filter by incident category, click any pin for details, or submit an unverified community report.",
-      note: "Simulated demo incidents and unverified user reports are clearly distinguished from verified live road feeds.",
-      page: "roads"
+      text: "RAASTA asks the public OSRM router for real road routes between pickup and destination, then checks every reported incident against each route and recommends the one with the lowest risk.",
+      note: "Route distance and time come from OSRM free-flow routing (no live traffic). Incidents are simulated or unverified community reports.",
+      page: "roads",
+      action: "roads"
+    },
+    {
+      stepLabel: "STEP 4 OF 6 · SHOPPING",
+      title: "Build a Budget-Aware Basket",
+      text: "The demo basket holds milk, eggs and bread. Quantities, delivery, store-comparison savings and budget fit update instantly as you change items.",
+      note: "Demo checkout displays a summary without processing real payments.",
+      page: "shop",
+      action: "shop"
     },
     {
       stepLabel: "STEP 5 OF 6 · AI ORCHESTRATOR",
       title: "Coordinate with RAASTA AI Agent",
-      text: "Send one everyday request. The RAASTA Coordinator identifies which modules are needed—Mobility, Shopping, Road, and Budget—and explains its recommendation and estimated savings.",
-      note: "Powered by transparent rule-based orchestration over sample data—ready to plug into a live backend LLM later.",
-      page: "agent"
+      text: "One request goes to the Master Orchestrator. It detects intent, activates only the needed agents (Mobility, Road, Shopping, Budget), runs their tools and returns one combined plan.",
+      note: "Rule-based orchestration over sample data. If a Gemini key is set on the local server, Gemini writes the reply text.",
+      page: "agent",
+      action: "agent"
     },
     {
       stepLabel: "STEP 6 OF 6 · SMART BUDGET",
       title: "Combined Budget Recommendation",
-      text: "Review your selected ride, shopping basket, and delivery estimate against your daily spending cap. If you go over budget, RAASTA suggests concrete lower-cost swaps you can apply in one click.",
-      note: "Finish the tour to explore freely, or test a custom prompt in the AI Agent.",
+      text: "Ride, basket and delivery are combined against a Rs. 1,200 cap. If the plan goes over, RAASTA offers concrete swaps you can apply in one click.",
+      note: "Finish the tour to explore freely, or restart it at any time.",
       page: "budget"
     }
   ]

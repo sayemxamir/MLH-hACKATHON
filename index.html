@@ -11,6 +11,26 @@
   <link rel="stylesheet" href="src/css/styles.css" />
 </head>
 <body>
+  <!-- Login panel -->
+  <div class="login-screen" id="loginScreen" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <div class="login-card">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">R</div>
+        <div class="brand-text">
+          <span class="brand-name">RAASTA</span>
+          <span class="brand-tag">MOVE · SHOP · SAVE</span>
+        </div>
+      </div>
+      <h1 id="loginTitle">One app. Smarter choices. Lower costs.</h1>
+      <p class="login-sub">Compare ride estimates, avoid reported road problems and keep your shopping on budget.</p>
+      <div id="googleSignInBtn" class="google-btn-slot"></div>
+      <p class="tiny login-status hidden" id="loginStatus" role="status"></p>
+      <div class="login-divider"><span>or</span></div>
+      <button class="btn btn-secondary btn-full" id="guestLoginBtn" type="button">Continue as guest</button>
+      <p class="tiny login-foot">We only read your name, email and profile photo from Google to personalise the app. Ride and shop prices are estimates; RAASTA never books or pays on your behalf.</p>
+    </div>
+  </div>
+
   <div class="app-shell">
     <!-- Mobile Sidebar Backdrop -->
     <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
@@ -96,6 +116,12 @@
             <span class="dot-live" aria-hidden="true"></span>
             Demo Sandbox
           </span>
+          <div class="user-chip" id="userChip" hidden>
+            <img id="userAvatar" alt="" width="26" height="26" referrerpolicy="no-referrer" hidden />
+            <span class="user-initial" id="userInitial" aria-hidden="true">G</span>
+            <span class="user-name" id="userName">Guest</span>
+            <button class="btn btn-ghost btn-xs" id="signOutBtn" type="button">Sign out</button>
+          </div>
           <button class="btn btn-lime btn-sm" id="startDemoBtn" type="button">
             <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
             Guided Demo
@@ -108,7 +134,7 @@
         <section class="page active" id="home" aria-labelledby="pageTitle">
           <div class="hero-card">
             <div class="hero-content">
-              <div class="hero-kicker">UNIFIED URBAN PLANNER</div>
+              <div class="hero-kicker" id="homeGreeting">GOOD DAY · LAHORE</div>
               <h2>Move smarter.<br>Shop better. Stay on budget.</h2>
               <p>Compare sample ride fares, plan a budget-aware grocery basket, review community road alerts, and coordinate everything with one transparent AI workflow.</p>
 
@@ -124,6 +150,54 @@
                 <button type="button" class="chip" data-prompt="Compare fastest ride from Johar Town to Gulberg and check road alerts">Fastest Ride + Road Check</button>
                 <button type="button" class="chip" data-prompt="Build a dairy and bakery basket within Rs. 900">Dairy Basket under Rs. 900</button>
               </div>
+            </div>
+          </div>
+
+          <div class="home-split">
+            <div class="card">
+              <div class="row-between">
+                <h4>Plan a Trip</h4>
+                <span class="badge badge-neutral">Lahore</span>
+              </div>
+              <form id="homeTripForm" class="stack" style="margin-top: 12px;" novalidate>
+                <div class="form-grid form-grid-2">
+                  <div class="form-field">
+                    <label for="homePickup">Current location</label>
+                    <div class="input-with-btn">
+                      <input class="input-field" id="homePickup" type="text" value="UET Lahore" list="lahoreLocations" />
+                      <button class="btn btn-secondary btn-xs" id="homeGpsBtn" type="button" title="Use my GPS location">Use GPS</button>
+                    </div>
+                  </div>
+                  <div class="form-field">
+                    <label for="homeDestination">Destination</label>
+                    <input class="input-field" id="homeDestination" type="text" value="Liberty Market, Lahore" list="lahoreLocations" />
+                  </div>
+                </div>
+                <div class="row-gap">
+                  <select class="input-field" id="homeRideType" aria-label="Vehicle type" style="max-width: 180px;">
+                    <option value="Bike">Bike</option>
+                    <option value="Car">Economy car</option>
+                    <option value="Standard">Standard car</option>
+                  </select>
+                  <button class="btn btn-navy btn-sm" type="submit">Compare Rides</button>
+                  <button class="btn btn-secondary btn-sm" type="button" id="homeRouteBtn">Check Road Route</button>
+                </div>
+                <div class="inline-error hidden" id="homeTripError" role="alert"></div>
+              </form>
+            </div>
+
+            <div class="card insight-card">
+              <div class="row-between">
+                <span class="badge badge-lime">AI RECOMMENDATION</span>
+                <span class="tiny muted">Simulated data</span>
+              </div>
+              <h4 id="homeInsightTitle" style="margin-top: 10px;">—</h4>
+              <p class="tiny muted" id="homeInsightText" style="margin-top: 6px; line-height: 1.55;"></p>
+              <div class="insight-savings">
+                <span class="tiny muted">Estimated savings</span>
+                <strong id="homeInsightSavings">Rs. 0</strong>
+              </div>
+              <button type="button" class="btn btn-lime btn-sm" data-nav="agent" style="margin-top: 10px;">Ask the AI Agent</button>
             </div>
           </div>
 
@@ -171,6 +245,14 @@
               <div class="kpi-value" id="homeKpiBudget">Rs. 1,280 left</div>
               <div class="kpi-sub" id="homeKpiBudgetSub">Out of Rs. 1,500 daily budget</div>
             </article>
+          </div>
+
+          <div class="card" style="margin-top: 16px;">
+            <div class="row-between">
+              <h4>Recent Activity</h4>
+              <span class="tiny muted">This session</span>
+            </div>
+            <ul class="activity-list" id="homeActivity"></ul>
           </div>
 
           <div class="section-header">
@@ -233,6 +315,31 @@
             <span class="badge badge-lime">SIMULATED QUOTES</span>
           </div>
 
+          <div class="card picker-card">
+            <div class="row-between picker-head">
+              <div>
+                <h4>Choose Pickup &amp; Destination</h4>
+                <p class="tiny muted">Tap the map, drag a pin, search an address or use GPS.</p>
+              </div>
+              <div class="filter-pills" role="group" aria-label="Which point to set">
+                <button type="button" class="pill-toggle active" data-pick-mode="pickup">A · Pickup</button>
+                <button type="button" class="pill-toggle" data-pick-mode="destination">B · Destination</button>
+              </div>
+            </div>
+            <form id="placeSearchForm" class="picker-search" novalidate>
+              <label class="sr-only" for="placeSearch">Search address</label>
+              <input class="input-field" id="placeSearch" type="search" placeholder="Search a place, e.g. Emporium Mall, Model Town" />
+              <button class="btn btn-navy btn-sm" type="submit">Search</button>
+              <button class="btn btn-secondary btn-sm" type="button" id="useGpsBtn">Use my location</button>
+            </form>
+            <div class="place-results" id="placeResults" role="listbox" aria-label="Search results"></div>
+            <div class="inline-error hidden" id="pickerError" role="alert"></div>
+            <div id="pickerMap" class="map-canvas picker-map" aria-label="Map to choose pickup and destination">
+              <div class="map-fallback"><strong>Loading map…</strong></div>
+            </div>
+            <p class="tiny muted" id="pickerStatus" style="margin-top: 8px;"></p>
+          </div>
+
           <div class="card">
             <form id="rideForm" class="ride-form" novalidate>
               <div class="form-grid">
@@ -248,7 +355,8 @@
                   <label for="rideType">Vehicle type</label>
                   <select class="input-field" id="rideType">
                     <option value="Bike">Bike</option>
-                    <option value="Car">Car</option>
+                    <option value="Car">Economy car</option>
+                    <option value="Standard">Standard car</option>
                   </select>
                 </div>
                 <div class="form-field">
@@ -278,6 +386,7 @@
               <option value="Mall Road, Lahore"></option>
               <option value="DHA Phase 5, Lahore"></option>
               <option value="Kalma Chowk, Lahore"></option>
+              <option value="Canal Road, Lahore"></option>
             </datalist>
           </div>
 
@@ -289,10 +398,12 @@
             <span class="badge badge-neutral" id="rideSavingsBadge">Sorted by Best balance</span>
           </div>
 
+          <div class="ride-insight" id="rideInsight" aria-live="polite"></div>
+
           <div class="stack" id="rideResults"></div>
 
           <div class="notice-banner" role="note">
-            <strong>Simulated Estimates Only:</strong> Live provider APIs are not connected. Selecting an option updates your Smart Budget estimate; use the external provider links to confirm actual fares and book.
+            <strong>Estimates, not live fares:</strong> inDrive, Bykea and Yango do not offer public fare APIs, so RAASTA estimates each fare from the real road distance and approximate per-km rates. Use "Open" to see the actual price in the provider's app before you accept. RAASTA never books a ride for you.
           </div>
         </section>
 
@@ -385,7 +496,9 @@
                   <button type="button" class="pill-toggle" data-road-filter="Heavy traffic">Traffic</button>
                   <button type="button" class="pill-toggle" data-road-filter="Road blocked">Blocked</button>
                   <button type="button" class="pill-toggle" data-road-filter="Construction">Construction</button>
+                  <button type="button" class="pill-toggle" data-road-filter="Accident reported">Accident</button>
                   <button type="button" class="pill-toggle" data-road-filter="Waterlogging">Waterlogging</button>
+                  <button type="button" class="pill-toggle" data-road-filter="Other">Other</button>
                 </div>
                 <button type="button" class="btn btn-ghost btn-xs" id="recenterMapBtn">Reset View</button>
               </div>
@@ -404,6 +517,25 @@
 
             <div class="stack">
               <div class="card">
+                <div class="row-between">
+                  <h4>Smart Route Check</h4>
+                  <span class="badge badge-info">OSRM ROUTING</span>
+                </div>
+                <form id="routeForm" class="stack" style="margin-top: 12px;" novalidate>
+                  <div class="form-field">
+                    <label for="routePickup">Pickup</label>
+                    <input class="input-field" id="routePickup" type="text" value="UET Lahore" list="lahoreLocations" />
+                  </div>
+                  <div class="form-field">
+                    <label for="routeDestination">Destination</label>
+                    <input class="input-field" id="routeDestination" type="text" value="Liberty Market, Lahore" list="lahoreLocations" />
+                  </div>
+                  <button class="btn btn-navy btn-full" id="checkRouteBtn" type="submit">Check Route Against Incidents</button>
+                </form>
+                <div id="routeCheckResult" class="route-result" aria-live="polite"></div>
+              </div>
+
+              <div class="card">
                 <h4>Report a Road Incident</h4>
                 <form id="incidentForm" novalidate>
                   <div class="form-field">
@@ -419,6 +551,7 @@
                         <option value="Waterlogging">Waterlogging</option>
                         <option value="Construction">Construction</option>
                         <option value="Accident reported">Accident reported</option>
+                        <option value="Other">Other issue</option>
                       </select>
                     </div>
                     <div class="form-field">
@@ -523,7 +656,7 @@
           </div>
 
           <div class="notice-banner" role="note">
-            <strong>Simulated AI Notice:</strong> This orchestrator uses deterministic rule-based intent analysis over RAASTA's sample dataset. No external LLM calls, real bookings, or real purchases are executed.
+            <strong>AI Notice:</strong> The Master Orchestrator runs rule-based intent detection and calls the Mobility, Road, Shopping and Budget agent functions over sample data. When the local Python server has a Gemini key, Gemini writes the reply text; the key never reaches the browser. No real bookings or purchases are made.
           </div>
         </section>
 
@@ -609,13 +742,14 @@
     <div class="modal-card">
       <div class="row-between">
         <span class="eyebrow" id="demoStepEyebrow">GUIDED DEMO · STEP 1 OF 6</span>
-        <button class="btn btn-ghost btn-xs" id="demoSkipBtn" type="button">Skip tour</button>
+        <button class="btn btn-ghost btn-xs" id="demoSkipBtn" type="button">Skip</button>
       </div>
       <h2 id="demoTitle">Welcome to RAASTA</h2>
       <div class="demo-progress" id="demoProgress" aria-hidden="true"></div>
       <p class="demo-body" id="demoText"></p>
       <div class="notice-banner" id="demoNote"></div>
       <div class="modal-actions">
+        <button class="btn btn-ghost" id="demoRestartBtn" type="button">Restart Demo</button>
         <button class="btn btn-secondary" id="demoPrevBtn" type="button">Previous</button>
         <button class="btn btn-lime" id="demoNextBtn" type="button">Next</button>
       </div>
@@ -641,10 +775,14 @@
   <div class="toast-region" id="toastRegion" aria-live="polite"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script defer src="src/js/config.js"></script>
+  <script defer src="src/js/auth.js"></script>
   <script defer src="src/js/data.js"></script>
   <script defer src="src/js/logic.js"></script>
   <script defer src="src/js/state.js"></script>
   <script defer src="src/js/map.js"></script>
+  <script defer src="src/js/picker.js"></script>
   <script defer src="src/js/ui.js"></script>
   <script defer src="src/js/app.js"></script>
 </body>

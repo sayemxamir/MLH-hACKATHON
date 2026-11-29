@@ -4,8 +4,153 @@
   const LOGIC = root.RAASTA.LOGIC;
   const UI = root.RAASTA.UI;
   const MAP = root.RAASTA.MAP;
+  const PICKER = root.RAASTA.PICKER;
+  const AUTH = root.RAASTA.AUTH;
 
   const state = root.RAASTA.createInitialState();
+
+  /* ---------- Trip points: map/GPS pins win over typed text ---------- */
+
+  function tripFrom() {
+    return state.pickupPoint || state.pickup;
+  }
+  function tripTo() {
+    return state.destPoint || state.destination;
+  }
+  // Known (non-guessed) location for a trip input, or null
+  function pinFor(input) {
+    const loc = LOGIC.resolveLocation(input, DATA.LOCATIONS);
+    return loc && loc.zone !== "custom" ? loc : null;
+  }
+  function tripKey() {
+    const a = pinFor(tripFrom());
+    const b = pinFor(tripTo());
+    if (!a || !b) return "";
+    return `${a.lat.toFixed(5)},${a.lng.toFixed(5)}|${b.lat.toFixed(5)},${b.lng.toFixed(5)}`;
+  }
+  function roadOpts() {
+    const k = tripKey();
+    return state.roadRoute && k && state.roadRoute.key === k
+      ? { roadKm: state.roadRoute.distanceKm, roadMin: state.roadRoute.durationMin }
+      : undefined;
+  }
+
+  // Typed text replaces a pinned point unless it is the same label.
+  function setTripText(pickupText, destText) {
+    const p = String(pickupText || "").trim();
+    const d = String(destText || "").trim();
+    if (!state.pickupPoint || state.pickupPoint.label !== p) state.pickupPoint = null;
+    if (!state.destPoint || state.destPoint.label !== d) state.destPoint = null;
+    state.pickup = p;
+    state.destination = d;
+  }
+
+  let roadReqId = 0;
+  async function updateRoadDistance() {
+    const key = tripKey();
+    if (!key || (state.roadRoute && state.roadRoute.key === key)) return;
+    const a = pinFor(tripFrom());
+    const b = pinFor(tripTo());
+    if (a.label === b.label) return;
+    const id = ++roadReqId;
+    try {
+      const routes = await MAP.fetchRoutes(a, b);
+      if (id !== roadReqId) return;
+      state.roadRoute = { key, distanceKm: routes[0].distanceKm, durationMin: routes[0].durationMin };
+      refreshAll();
+    } catch (_e) {
+      /* OSRM unavailable: fares stay on the approximate distance (labelled in the UI) */
+    }
+  }
+
+  /* ---------- Map picker ---------- */
+
+  let pickerKey = "";
+  function syncPicker() {
+    if (state.activePage !== "ride") return;
+    if (!PICKER.init(onMapPick)) return;
+    const a = pinFor(tripFrom());
+    const b = pinFor(tripTo());
+    const key = `${tripKey()}|${a ? a.label : ""}|${b ? b.label : ""}`;
+    if (key !== pickerKey) {
+      pickerKey = key;
+      PICKER.setPoints(a, b);
+    }
+    UI.renderPicker(PICKER.getMode(), a, b, state.pickerBusy);
+  }
+
+  function applyPoint(kind, point) {
+    if (kind === "pickup") {
+      state.pickupPoint = point;
+      state.pickup = point.label;
+      PICKER.setMode("destination");
+    } else {
+      state.destPoint = point;
+      state.destination = point.label;
+    }
+    syncTripInputs();
+    refreshAll();
+    updateRoadDistance();
+  }
+
+  async function setPoint(kind, latlng, knownLabel) {
+    const point = { lat: latlng.lat, lng: latlng.lng, label: knownLabel || "Finding address…" };
+    applyPoint(kind, point);
+    if (!knownLabel) {
+      const name = await PICKER.reverse(latlng.lat, latlng.lng);
+      const current = kind === "pickup" ? state.pickupPoint : state.destPoint;
+      if (current === point) {
+        applyPoint(kind, { ...point, label: name });
+        logActivity(`${kind === "pickup" ? "Pickup" : "Destination"} set on map: ${name}`);
+      }
+    } else {
+      logActivity(`${kind === "pickup" ? "Pickup" : "Destination"} set: ${knownLabel}`);
+    }
+  }
+
+  function onMapPick(kind, latlng) {
+    UI.setInlineError("pickerError", "");
+    setPoint(kind, latlng);
+  }
+
+  async function useGps(errorTargetId) {
+    UI.setInlineError(errorTargetId, "");
+    state.pickerBusy = "Getting your location…";
+    refreshAll();
+    try {
+      const pos = await PICKER.locate();
+      state.pickerBusy = "";
+      PICKER.setMode("pickup");
+      await setPoint("pickup", pos);
+      UI.showToast(`Pickup set to your location (±${Math.round(pos.accuracy)} m).`);
+    } catch (err) {
+      state.pickerBusy = "";
+      UI.setInlineError(errorTargetId, err.message);
+      refreshAll();
+    }
+  }
+
+  /* ---------- Login ---------- */
+
+  let googleInitStarted = false;
+  function showLogin() {
+    UI.el("loginScreen").classList.remove("hidden");
+    if (googleInitStarted) return;
+    googleInitStarted = true;
+    AUTH.initGoogle(enterApp, (msg) => {
+      const s = UI.el("loginStatus");
+      s.textContent = msg;
+      s.classList.remove("hidden");
+    });
+  }
+
+  function enterApp(user) {
+    state.user = user;
+    UI.el("loginScreen").classList.add("hidden");
+    UI.renderUser(user);
+    logActivity(user.provider === "google" ? `Signed in as ${user.name}` : "Continued as guest");
+    refreshAll();
+  }
 
   function getSelectedRide() {
     if (!state.lastRideEval || !state.lastRideEval.ok) return null;
@@ -16,6 +161,81 @@
     );
   }
 
+  function logActivity(text) {
+    const now = new Date();
+    const time = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    state.activity.unshift({ time, text });
+    if (state.activity.length > 20) state.activity.length = 20;
+  }
+
+  // Push shared trip state into every trip input (called only after explicit changes,
+  // so text a user is still typing is never overwritten by a background refresh).
+  function syncTripInputs() {
+    ["pickup", "homePickup", "routePickup"].forEach((id) => (UI.el(id).value = state.pickup));
+    ["destination", "homeDestination", "routeDestination"].forEach((id) => (UI.el(id).value = state.destination));
+    ["rideType", "homeRideType"].forEach((id) => (UI.el(id).value = state.rideType));
+    UI.el("ridePriority").value = state.ridePriority;
+    UI.el("budgetLimit").value = state.budgetLimit;
+  }
+
+  let routeDrawKey = "";
+  let routeRequestId = 0;
+
+  async function runRouteCheck(pickupText, destText) {
+    const pickupClean = String(pickupText || "").trim();
+    const destClean = String(destText || "").trim();
+    if (!pickupClean || !destClean) {
+      state.routeCheck = { status: "error", error: "Enter both a pickup and a destination." };
+      refreshAll();
+      return;
+    }
+    setTripText(pickupClean, destClean);
+    const from = LOGIC.resolveLocation(tripFrom(), DATA.LOCATIONS);
+    const to = LOGIC.resolveLocation(tripTo(), DATA.LOCATIONS);
+    if (from.zone === "custom" || to.zone === "custom") {
+      state.routeCheck = {
+        status: "error",
+        error: "Routing needs an exact place. Pick one from the suggestion list, or set the points on the map in Ride Comparison."
+      };
+      refreshAll();
+      return;
+    }
+    if (from.label === to.label) {
+      state.routeCheck = { status: "error", error: "Pickup and destination cannot be the same location." };
+      refreshAll();
+      return;
+    }
+
+    state.pickup = from.label;
+    state.destination = to.label;
+    syncTripInputs();
+
+    const requestId = ++routeRequestId;
+    state.routeCheck = { status: "loading" };
+    refreshAll();
+
+    try {
+      const routes = await MAP.fetchRoutes(from, to);
+      if (requestId !== routeRequestId) return; // a newer check started
+      state.routeCheck = { status: "ok", from, to, routes, version: requestId };
+      state.roadRoute = { key: tripKey(), distanceKm: routes[0].distanceKm, durationMin: routes[0].durationMin };
+      const assessment = LOGIC.assessRouteIncidents(routes, state.incidents);
+      logActivity(`Route checked: ${from.label} → ${to.label} (${assessment.primaryAffected ? "incident on main route" : "main route clear"})`);
+    } catch (err) {
+      if (requestId !== routeRequestId) return;
+      state.routeCheck = {
+        status: "error",
+        error: `Could not reach the OSRM routing service (${err.message || "network error"}). Incident markers and reports still work.`
+      };
+    }
+    refreshAll();
+  }
+
+  function currentRouteAssessment() {
+    if (state.routeCheck.status !== "ok") return null;
+    return LOGIC.assessRouteIncidents(state.routeCheck.routes, state.incidents);
+  }
+
   function getFilteredIncidents() {
     if (state.roadFilter === "All") return state.incidents;
     return state.incidents.filter((i) => i.type === state.roadFilter);
@@ -23,11 +243,12 @@
 
   function refreshAll() {
     state.lastRideEval = LOGIC.computeRideQuotes(
-      state.pickup,
-      state.destination,
+      tripFrom(),
+      tripTo(),
       state.rideType,
       state.ridePriority,
-      DATA
+      DATA,
+      roadOpts()
     );
     if (state.lastRideEval.ok) {
       const exists = state.lastRideEval.options.some((o) => o.id === state.selectedRideId);
@@ -39,11 +260,12 @@
     const selectedRide = getSelectedRide();
     const basket = LOGIC.calculateBasket(state.cart, DATA.PRODUCTS, DATA.DELIVERY_FEE);
     const bikeEval = LOGIC.computeRideQuotes(
-      state.pickup,
-      state.destination,
+      tripFrom(),
+      tripTo(),
       "Bike",
       state.ridePriority,
-      DATA
+      DATA,
+      roadOpts()
     );
     const budgetEval = LOGIC.calculateCombinedBudget(
       state.budgetLimit,
@@ -58,10 +280,31 @@
     UI.renderRides(state, state.lastRideEval, {
       onSelectRide(rideId) {
         state.selectedRideId = rideId;
+        const opt = state.lastRideEval.options.find((o) => o.id === rideId);
+        if (opt) logActivity(`Selected ${opt.name} ${opt.vehicleLabel} at Rs. ${opt.fare}`);
         refreshAll();
         UI.showToast("Ride option updated in Smart Budget.");
+      },
+      onOpenProvider(providerId) {
+        const p = DATA.PROVIDERS.find((x) => x.id === providerId);
+        if (p) logActivity(`Opened ${p.name} to check the live price`);
+      },
+      onCopyTrip(rideEval) {
+        const text =
+          `Pickup: ${rideEval.route.pickup}\n` +
+          `Destination: ${rideEval.route.destination}\n` +
+          `RAASTA estimate: Rs. ${rideEval.cheapest.fare} (${rideEval.cheapest.name})`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(
+            () => UI.showToast("Trip copied. Paste it in the ride app."),
+            () => UI.showToast("Could not copy. Select the addresses manually.")
+          );
+        } else {
+          UI.showToast("Copy is not supported in this browser.");
+        }
       }
     });
+    syncPicker();
 
     const filteredProducts = LOGIC.filterProducts(
       DATA.PRODUCTS,
@@ -70,6 +313,8 @@
     );
     UI.renderProducts(filteredProducts, (productId) => {
       state.cart[productId] = (state.cart[productId] || 0) + 1;
+      const product = DATA.PRODUCTS.find((p) => p.id === productId);
+      if (product) logActivity(`Added ${product.name} (Rs. ${product.price}) to basket`);
       refreshAll();
       UI.showToast("Added item to basket.");
     });
@@ -102,6 +347,31 @@
       });
     }
 
+    // Re-assess on every refresh so new incident reports immediately affect the route advice.
+    if (state.routeCheck.status === "ok") {
+      state.routeCheck.assessment = LOGIC.assessRouteIncidents(state.routeCheck.routes, state.incidents);
+      const key = `${state.routeCheck.version}-${state.routeCheck.assessment.recommendedIndex}`;
+      if (state.activePage === "roads" && MAP.isReady() && key !== routeDrawKey) {
+        MAP.showTrip(state.routeCheck.from, state.routeCheck.to, state.routeCheck.routes, state.routeCheck.assessment.recommendedIndex);
+        routeDrawKey = key;
+      }
+    }
+    UI.renderRouteCheck(state.routeCheck);
+
+    const insight = LOGIC.buildDashboardInsight(
+      state.lastRideEval,
+      basket,
+      budgetEval,
+      // Only mention road advice if it was computed for the trip currently shown.
+      state.routeCheck.status === "ok" &&
+        state.lastRideEval.ok &&
+        state.routeCheck.from.label === state.lastRideEval.route.pickup &&
+        state.routeCheck.to.label === state.lastRideEval.route.destination
+        ? state.routeCheck.assessment
+        : null
+    );
+    UI.renderHomeExtras(state, insight);
+
     UI.renderAgent(state);
     UI.renderBudget(budgetEval, selectedRide, basket, {
       onApplySuggestion(sug) {
@@ -112,7 +382,7 @@
         } else if (sug.actionType === "pick_cheapest_ride") {
           state.ridePriority = "cheapest";
           UI.el("ridePriority").value = "cheapest";
-          const evalRes = LOGIC.computeRideQuotes(state.pickup, state.destination, state.rideType, "cheapest", DATA);
+          const evalRes = LOGIC.computeRideQuotes(tripFrom(), tripTo(), state.rideType, "cheapest", DATA, roadOpts());
           if (evalRes.ok && evalRes.recommended) state.selectedRideId = evalRes.recommended.id;
           UI.showToast("Selected cheapest ride option.");
         } else if (sug.actionType === "trim_product" && sug.productId) {
@@ -157,6 +427,7 @@
     }
     UI.setInlineError("agentError", "");
     state.messages.push({ who: "user", text: query });
+    logActivity(`Asked AI Agent: "${query.length > 60 ? query.slice(0, 57) + "…" : query}"`);
 
     const badge = UI.el("agentStatusBadge");
     badge.textContent = "Thinking…";
@@ -183,11 +454,13 @@
         if (aiText && source !== "mock" && source !== "mock-fallback") {
           // Real Gemini response — also run local orchestrator for structured data
           const localResult = LOGIC.runOrchestrator(query, {
-            pickup: state.pickup,
-            destination: state.destination,
+            pickup: tripFrom(),
+            destination: tripTo(),
+            roadOpts: roadOpts(),
             budgetLimit: state.budgetLimit,
             basket,
             incidents: state.incidents,
+            routeAssessment: currentRouteAssessment(),
             data: DATA,
           });
 
@@ -207,11 +480,13 @@
     // ── Fallback: local rule-based orchestrator ──────────────────────────
     if (!usedRealAI) {
       const result = LOGIC.runOrchestrator(query, {
-        pickup: state.pickup,
-        destination: state.destination,
+        pickup: tripFrom(),
+        destination: tripTo(),
+        roadOpts: roadOpts(),
         budgetLimit: state.budgetLimit,
         basket,
         incidents: state.incidents,
+        routeAssessment: currentRouteAssessment(),
         data: DATA,
       });
       if (result.ok) {
@@ -229,11 +504,67 @@
     UI.renderAgent(state);
   }
 
+  // Reset to a fixed scenario so the judges' walkthrough is the same every time.
+  function applyDemoScenario() {
+    const s = DATA.DEMO_SCENARIO;
+    state.pickup = s.pickup;
+    state.destination = s.destination;
+    state.rideType = s.rideType;
+    state.ridePriority = "balanced";
+    state.budgetLimit = s.budgetLimit;
+    state.cart = {};
+    state.roadFilter = "All";
+    state.incidents = DATA.INITIAL_INCIDENTS.map((item) => ({ ...item }));
+    state.selectedIncidentId = DATA.INITIAL_INCIDENTS[0].id;
+    state.lastAgentResult = null;
+    state.messages = root.RAASTA.createInitialState().messages;
+    state.demoAgentRan = false;
+    state.pickupPoint = null;
+    state.destPoint = null;
+    PICKER.setMode("pickup");
+    state.routeCheck = { status: "idle" };
+    routeRequestId++; // cancel any in-flight route request
+    routeDrawKey = "";
+    MAP.clearTrip();
+    UI.el("productSearch").value = "";
+    UI.el("category").value = "All";
+    syncTripInputs();
+    logActivity("Guided demo started (UET Lahore → Liberty Market, Rs. 1,200 budget)");
+  }
+
+  function runDemoStepAction(step) {
+    const s = DATA.DEMO_SCENARIO;
+    if (step.action === "ride") {
+      state.ridePriority = "cheapest";
+      const evalRes = LOGIC.computeRideQuotes(tripFrom(), tripTo(), state.rideType, "cheapest", DATA, roadOpts());
+      if (evalRes.ok) state.selectedRideId = evalRes.cheapest.id;
+      syncTripInputs();
+      refreshAll();
+    } else if (step.action === "roads") {
+      runRouteCheck(state.pickup, state.destination);
+    } else if (step.action === "shop") {
+      if (!Object.keys(state.cart).length) state.cart = { ...s.cart };
+      refreshAll();
+    } else if (step.action === "agent") {
+      if (!state.demoAgentRan) {
+        state.demoAgentRan = true;
+        submitAgentPrompt(s.agentPrompt);
+      }
+    }
+  }
+
+  function goToDemoStep(index) {
+    state.demoIndex = index;
+    const step = DATA.DEMO_TOUR[index];
+    UI.renderDemoModal(index, DATA.DEMO_TOUR);
+    navigateTo(step.page);
+    runDemoStepAction(step);
+  }
+
   function openDemoModal() {
-    state.demoIndex = 0;
+    applyDemoScenario();
     UI.el("demoModal").classList.add("show");
-    UI.renderDemoModal(state.demoIndex, DATA.DEMO_TOUR);
-    navigateTo(DATA.DEMO_TOUR[0].page);
+    goToDemoStep(0);
   }
 
   function closeDemoModal() {
@@ -271,18 +602,99 @@
       });
     });
 
+    // Home "Plan a Trip" card
+    function readHomeTrip() {
+      const p = UI.el("homePickup").value.trim();
+      const d = UI.el("homeDestination").value.trim();
+      if (!p || !d) {
+        UI.setInlineError("homeTripError", "Enter both your current location and a destination.");
+        return false;
+      }
+      UI.setInlineError("homeTripError", "");
+      setTripText(p, d);
+      state.rideType = UI.el("homeRideType").value;
+      return true;
+    }
+
+    UI.el("homeGpsBtn").addEventListener("click", () => useGps("homeTripError"));
+    UI.el("useGpsBtn").addEventListener("click", () => useGps("pickerError"));
+
+    document.querySelectorAll("[data-pick-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        PICKER.setMode(btn.dataset.pickMode);
+        syncPicker();
+      });
+    });
+
+    UI.el("placeSearchForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      UI.setInlineError("pickerError", "");
+      const kind = PICKER.getMode();
+      try {
+        UI.renderPlaceResults(null);
+        const results = await PICKER.search(UI.el("placeSearch").value);
+        UI.renderPlaceResults(results, (place) => {
+          UI.renderPlaceResults(null);
+          UI.el("placeSearch").value = "";
+          setPoint(kind, place, place.label);
+        });
+      } catch (err) {
+        UI.setInlineError("pickerError", err.message || "Address search failed.");
+      }
+    });
+
+    // Guest / Google login
+    UI.el("guestLoginBtn").addEventListener("click", () => enterApp(AUTH.continueAsGuest()));
+    UI.el("signOutBtn").addEventListener("click", () => {
+      AUTH.signOut();
+      state.user = null;
+      UI.renderUser(null);
+      showLogin();
+    });
+
+    UI.el("homeTripForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!readHomeTrip()) return;
+      syncTripInputs();
+      navigateTo("ride");
+      updateRoadDistance();
+      if (state.lastRideEval.ok) {
+        const r = state.lastRideEval;
+        logActivity(`Compared rides ${r.route.pickup} → ${r.route.destination}: cheapest ${r.cheapest.name} Rs. ${r.cheapest.fare}`);
+      }
+    });
+
+    UI.el("homeRouteBtn").addEventListener("click", () => {
+      if (!readHomeTrip()) return;
+      syncTripInputs();
+      navigateTo("roads");
+      runRouteCheck(state.pickup, state.destination);
+    });
+
+    UI.el("routeForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      runRouteCheck(UI.el("routePickup").value, UI.el("routeDestination").value);
+    });
+
     // Ride form & sort pills
     UI.el("rideForm").addEventListener("submit", (e) => {
       e.preventDefault();
-      state.pickup = UI.el("pickup").value;
-      state.destination = UI.el("destination").value;
+      setTripText(UI.el("pickup").value, UI.el("destination").value);
       state.rideType = UI.el("rideType").value;
       state.ridePriority = UI.el("ridePriority").value;
       refreshAll();
+      updateRoadDistance();
+      if (state.lastRideEval.ok) {
+        const r = state.lastRideEval;
+        logActivity(`Compared rides ${r.route.pickup} → ${r.route.destination}: cheapest ${r.cheapest.name} Rs. ${r.cheapest.fare}`);
+        syncTripInputs();
+        refreshAll();
+      }
     });
 
     ["rideType", "ridePriority"].forEach((id) => {
       UI.el(id).addEventListener("change", () => {
+        setTripText(UI.el("pickup").value, UI.el("destination").value);
         state.rideType = UI.el("rideType").value;
         state.ridePriority = UI.el("ridePriority").value;
         refreshAll();
@@ -342,8 +754,10 @@
         return;
       }
       UI.setInlineError("incidentError", "");
+      res.incident.time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       state.incidents.unshift(res.incident);
       state.selectedIncidentId = res.incident.id;
+      logActivity(`Reported ${res.incident.type} at ${res.incident.loc}`);
       UI.el("incidentNote").value = "";
       refreshAll();
       MAP.focusIncident(res.incident);
@@ -380,18 +794,13 @@
     // Demo tour controls (Next, Previous, Skip, Finish)
     UI.el("startDemoBtn").addEventListener("click", openDemoModal);
     UI.el("demoSkipBtn").addEventListener("click", closeDemoModal);
+    UI.el("demoRestartBtn").addEventListener("click", openDemoModal);
     UI.el("demoPrevBtn").addEventListener("click", () => {
-      if (state.demoIndex > 0) {
-        state.demoIndex--;
-        UI.renderDemoModal(state.demoIndex, DATA.DEMO_TOUR);
-        navigateTo(DATA.DEMO_TOUR[state.demoIndex].page);
-      }
+      if (state.demoIndex > 0) goToDemoStep(state.demoIndex - 1);
     });
     UI.el("demoNextBtn").addEventListener("click", () => {
       if (state.demoIndex < DATA.DEMO_TOUR.length - 1) {
-        state.demoIndex++;
-        UI.renderDemoModal(state.demoIndex, DATA.DEMO_TOUR);
-        navigateTo(DATA.DEMO_TOUR[state.demoIndex].page);
+        goToDemoStep(state.demoIndex + 1);
       } else {
         closeDemoModal();
         navigateTo("budget");
@@ -411,5 +820,9 @@
   document.addEventListener("DOMContentLoaded", () => {
     wireEvents();
     refreshAll();
+    updateRoadDistance();
+    const saved = AUTH.getUser();
+    if (saved) enterApp(saved);
+    else showLogin();
   });
 })(window);

@@ -55,8 +55,22 @@ class RaastaAuditTests(unittest.TestCase):
     def test_six_guided_demo_steps_and_controls(self) -> None:
         data_js = (ROOT / "src" / "js" / "data.js").read_text(encoding="utf-8")
         self.assertIn("STEP 6 OF 6", data_js)
-        for btn_id in ("demoSkipBtn", "demoPrevBtn", "demoNextBtn"):
+        for btn_id in ("demoSkipBtn", "demoPrevBtn", "demoNextBtn", "demoRestartBtn"):
             self.assertIn(f'id="{btn_id}"', self.html)
+
+    def test_new_dashboard_and_route_elements_present(self) -> None:
+        for el_id in ("homeTripForm", "homeInsightSavings", "homeActivity", "rideInsight", "routeForm", "routeCheckResult"):
+            self.assertIn(f'id="{el_id}"', self.html)
+        self.assertIn('<option value="Standard">Standard car</option>', self.html)
+
+    def test_login_and_picker_elements_present(self) -> None:
+        for el_id in ("loginScreen", "googleSignInBtn", "guestLoginBtn", "signOutBtn", "pickerMap", "placeSearchForm", "useGpsBtn", "homeGpsBtn"):
+            self.assertIn(f'id="{el_id}"', self.html)
+
+    def test_no_secrets_in_frontend_config(self) -> None:
+        config = (ROOT / "src" / "js" / "config.js").read_text(encoding="utf-8")
+        self.assertNotRegex(config, r"AIza[0-9A-Za-z_\-]{20,}")  # Google API key pattern
+        self.assertNotIn("GOCSPX-", config)  # Google OAuth client secret prefix
 
     def test_agent_handles_essentials_and_exact_bike_savings(self) -> None:
         logic_js = (ROOT / "src" / "js" / "logic.js").read_text(encoding="utf-8")
@@ -72,6 +86,9 @@ class RaastaAuditTests(unittest.TestCase):
                 paths = [
                     "/",
                     "/src/css/styles.css",
+                    "/src/js/config.js",
+                    "/src/js/auth.js",
+                    "/src/js/picker.js",
                     "/src/js/data.js",
                     "/src/js/logic.js",
                     "/src/js/state.js",

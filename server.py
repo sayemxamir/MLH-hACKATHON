@@ -119,9 +119,15 @@ class RASTAHandler(http.server.SimpleHTTPRequestHandler):
             self._json_response(400, {"error": f"Bad request: {e}"})
             return
 
-        query = (data.get("query") or "").strip()
+        if not isinstance(data, dict):
+            self._json_response(400, {"error": "JSON object expected"})
+            return
+        query = str(data.get("query") or "").strip()
         if not query:
             self._json_response(400, {"error": "query is required"})
+            return
+        if len(query) > 1000:
+            self._json_response(400, {"error": "query must be 1000 characters or fewer"})
             return
 
         if not GEMINI_API_KEY:
@@ -147,11 +153,14 @@ class RASTAHandler(http.server.SimpleHTTPRequestHandler):
             },
         }
 
-        url = f"{GEMINI_API_URL}?key={GEMINI_API_KEY}"
+        # Send the key as a header, not in the URL, so it cannot leak via logged URLs.
         req = urllib.request.Request(
-            url,
+            GEMINI_API_URL,
             data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": GEMINI_API_KEY,
+            },
             method="POST",
         )
 

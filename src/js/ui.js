@@ -106,10 +106,11 @@
     if (!rideEval || !rideEval.ok) {
       setInlineError("rideError", rideEval ? rideEval.error : "Unable to calculate rides.");
       container.innerHTML = "";
+      el("rideInsight").innerHTML = "";
       return;
     }
     setInlineError("rideError", "");
-    el("rideRouteSummary").textContent = `Route: ${rideEval.route.pickup} → ${rideEval.route.destination} (~${rideEval.route.distanceKm} km) · ${rideEval.route.rideType}`;
+    el("rideRouteSummary").textContent = `Route: ${rideEval.route.pickup} → ${rideEval.route.destination} (~${rideEval.route.distanceKm} km) · ${rideEval.route.vehicleLabel || rideEval.route.rideType}`;
     const priorityNames = { balanced: "Best balance", cheapest: "Cheapest fare", fastest: "Fastest pickup" };
     el("rideSavingsBadge").textContent = `Sorted by ${priorityNames[rideEval.route.priority] || "Best balance"}`;
 
@@ -117,32 +118,72 @@
       btn.classList.toggle("active", btn.dataset.rideSort === state.ridePriority);
     });
 
+    const cheap = rideEval.cheapest;
+    const fast = rideEval.fastest;
+    el("rideInsight").innerHTML = `
+      <div class="ride-insight-item">
+        <span class="tiny muted">Cheapest</span>
+        <strong>${escapeHtml(cheap.name)} · Rs. ${cheap.fare}</strong>
+      </div>
+      <div class="ride-insight-item">
+        <span class="tiny muted">Fastest pickup</span>
+        <strong>${escapeHtml(fast.name)} · ${fast.eta} min</strong>
+      </div>
+      <div class="ride-insight-item">
+        <span class="tiny muted">Price gap (high − low)</span>
+        <strong class="text-success">Rs. ${rideEval.priceSpread}</strong>
+      </div>
+      <div class="ride-insight-item">
+        <span class="tiny muted">${rideEval.route.distanceSource === "road" ? "Road distance (OSRM)" : "Approx. distance"}</span>
+        <strong>~${rideEval.route.distanceKm} km · ~${rideEval.route.durationMin} min</strong>
+      </div>
+      <div class="ride-insight-actions">
+        <button type="button" class="btn btn-secondary btn-xs" id="copyTripBtn">Copy trip for app</button>
+        <span class="tiny muted">Paste pickup &amp; destination into inDrive or Bykea, then compare their real price with this estimate.</span>
+      </div>
+      <p class="tiny muted ride-insight-why">
+        <strong>Why ${escapeHtml(rideEval.recommended.name)}:</strong>
+        ${escapeHtml(explainRecommendation(rideEval))}
+        ${rideEval.route.approximate ? " One location is not in the sample dataset, so distance is approximate." : ""}
+      </p>`;
+
     const cardsHtml = rideEval.options
       .map((opt) => {
         const isSelected = opt.id === state.selectedRideId;
         const recBadge = opt.recommended ? '<span class="badge badge-lime">RECOMMENDED</span>' : "";
+        const cheapBadge = opt.isCheapest ? '<span class="badge badge-info">CHEAPEST</span>' : "";
+        const fastBadge = opt.isFastest ? '<span class="badge badge-warn">FASTEST</span>' : "";
         const selBadge = isSelected ? '<span class="badge badge-navy">ACTIVE IN BUDGET</span>' : "";
-        const saveText = opt.savingsVsHighest > 0 ? ` · Saves Rs. ${opt.savingsVsHighest}` : "";
+        const diffText = opt.diffVsCheapest > 0 ? `+Rs. ${opt.diffVsCheapest} vs cheapest` : "Lowest fare";
         return `
           <article class="provider-card ${opt.recommended ? "recommended" : ""} ${isSelected ? "selected" : ""}">
             <div class="provider-logo" aria-hidden="true">${escapeHtml(opt.logo)}</div>
             <div class="provider-info">
               <div class="provider-title-row">
                 <strong>${escapeHtml(opt.name)}</strong>
-                <span class="badge badge-neutral">${escapeHtml(opt.vehicleType)}</span>
+                <span class="badge badge-neutral">${escapeHtml(opt.vehicleLabel || opt.vehicleType)}</span>
                 ${recBadge}
+                ${cheapBadge}
+                ${fastBadge}
                 ${selBadge}
               </div>
-              <div class="provider-meta">${escapeHtml(opt.note)}${escapeHtml(saveText)}</div>
+              <div class="provider-meta">${escapeHtml(opt.note)}</div>
+              <div class="provider-stats tiny muted">
+                <span>Ride ~${opt.durationMin} min</span>
+                <span>~${opt.distanceKm} km</span>
+                <span class="${opt.diffVsCheapest > 0 ? "" : "text-success"}">${diffText}</span>
+              </div>
+              ${opt.offer ? `<div class="offer-guide tiny">Suggested offer: <strong>Rs. ${opt.offer.low}–${opt.offer.high}</strong>. Start low; accept a driver's counter only if it is at or below Rs. ${opt.offer.high}.</div>` : ""}
             </div>
             <div class="provider-pricing">
-              <div class="provider-fare">Rs. ${opt.fare}</div>
-              <div class="provider-eta">${opt.eta} min ETA</div>
+              <div class="provider-fare">~Rs. ${opt.fare}</div>
+              <div class="provider-eta">${opt.eta} min pickup</div>
             </div>
             <div class="provider-actions">
               <button type="button" class="btn ${isSelected ? "btn-navy" : "btn-secondary"} btn-sm" data-select-ride="${escapeHtml(opt.id)}">
                 ${isSelected ? "Selected" : "Use in Budget"}
               </button>
+              <a class="btn btn-lime btn-sm" href="${escapeHtml(opt.bookingUrl.url)}" target="_blank" rel="noopener noreferrer" data-open-provider="${escapeHtml(opt.id)}" title="${opt.bookingUrl.prefilled ? "Opens with your pickup and destination" : "Opens the provider; enter the trip there"}">Open ${escapeHtml(opt.name)}</a>
               <button type="button" class="btn btn-ghost btn-sm" data-inspect-ride="${escapeHtml(opt.id)}">Details</button>
             </div>
           </article>
@@ -158,7 +199,7 @@
             <div class="provider-info">
               <div class="provider-title-row">
                 <strong>${escapeHtml(opt.name)}</strong>
-                <span class="badge badge-warn">NOT IN CAR DEMO</span>
+                <span class="badge badge-warn">NOT AVAILABLE</span>
               </div>
               <div class="provider-meta">${escapeHtml(opt.reason)}</div>
             </div>
@@ -173,6 +214,11 @@
     container.querySelectorAll("[data-select-ride]").forEach((btn) => {
       btn.addEventListener("click", () => handlers.onSelectRide(btn.dataset.selectRide));
     });
+    container.querySelectorAll("[data-open-provider]").forEach((a) => {
+      a.addEventListener("click", () => handlers.onOpenProvider && handlers.onOpenProvider(a.dataset.openProvider));
+    });
+    const copyBtn = el("copyTripBtn");
+    if (copyBtn && handlers.onCopyTrip) copyBtn.addEventListener("click", () => handlers.onCopyTrip(rideEval));
     container.querySelectorAll("[data-inspect-ride]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const opt = rideEval.options.find((x) => x.id === btn.dataset.inspectRide);
@@ -211,6 +257,7 @@
             <div class="product-price">Rs. ${p.price}</div>
             <div class="product-alt">${escapeHtml(p.altStore)}: Rs. ${p.alt} (save Rs. ${p.alt - p.price})</div>
             <button type="button" class="btn btn-secondary btn-sm btn-full" data-add-product="${p.id}">Add to Basket</button>
+            <a class="btn btn-ghost btn-xs btn-full" href="${escapeHtml(root.RAASTA.LOGIC.darazSearchUrl(p.name))}" target="_blank" rel="noopener noreferrer">Check live price on Daraz</a>
           </article>
         `
       )
@@ -425,6 +472,146 @@
     }
   }
 
+  function explainRecommendation(rideEval) {
+    const rec = rideEval.recommended;
+    const p = rideEval.route.priority;
+    if (p === "cheapest") {
+      return rec.diffVsCheapest === 0
+        ? `lowest fare for this route${rideEval.priceSpread > 0 ? `, Rs. ${rideEval.priceSpread} below the highest quote` : ""}.`
+        : "lowest available fare.";
+    }
+    if (p === "fastest") {
+      return `quickest pickup (${rec.eta} min)${rec.diffVsCheapest > 0 ? ` for Rs. ${rec.diffVsCheapest} more than the cheapest` : ""}.`;
+    }
+    return `best balance of fare (60% weight) and pickup time (40% weight): Rs. ${rec.fare}, ${rec.eta} min pickup.`;
+  }
+
+  function renderHomeExtras(state, insight) {
+    const hour = new Date().getHours();
+    const part = hour < 12 ? "GOOD MORNING" : hour < 17 ? "GOOD AFTERNOON" : "GOOD EVENING";
+    const who = state.user && state.user.provider === "google" ? `, ${state.user.firstName.toUpperCase()}` : "";
+    el("homeGreeting").textContent = `${part}${who} · LAHORE`;
+
+    el("homeInsightTitle").textContent = insight.title;
+    el("homeInsightText").textContent = insight.text;
+    el("homeInsightSavings").textContent = `Rs. ${insight.savings}`;
+
+    const list = el("homeActivity");
+    if (!state.activity.length) {
+      list.innerHTML = '<li class="tiny muted">No activity yet. Compare a ride, add groceries or ask the AI Agent.</li>';
+    } else {
+      list.innerHTML = state.activity
+        .slice(0, 6)
+        .map((a) => `<li><span class="activity-time">${escapeHtml(a.time)}</span><span>${escapeHtml(a.text)}</span></li>`)
+        .join("");
+    }
+  }
+
+  function renderRouteCheck(routeCheck) {
+    const box = el("routeCheckResult");
+    const btn = el("checkRouteBtn");
+    btn.disabled = routeCheck.status === "loading";
+    btn.textContent = routeCheck.status === "loading" ? "Checking routes…" : "Check Route Against Incidents";
+
+    if (routeCheck.status === "idle") {
+      box.innerHTML = '<p class="tiny muted">Gets real road routes from OSRM and tests each one against the reported incidents.</p>';
+      return;
+    }
+    if (routeCheck.status === "loading") {
+      box.innerHTML = '<p class="tiny muted">Requesting routes from OSRM…</p>';
+      return;
+    }
+    if (routeCheck.status === "error") {
+      box.innerHTML = `<div class="inline-error">${escapeHtml(routeCheck.error)}</div>`;
+      return;
+    }
+
+    const a = routeCheck.assessment;
+    const rows = a.routes
+      .map((r) => {
+        const isBest = r.index === a.recommendedIndex;
+        const name = r.index === 0 ? "Main route" : `Alternative ${r.index}`;
+        const hitText = r.hits.length
+          ? r.hits.map((h) => `${h.type} (${h.severity})`).join(", ")
+          : "No reported incidents nearby";
+        return `
+          <div class="route-option ${isBest ? "best" : ""}">
+            <div class="row-between">
+              <strong>${name}</strong>
+              ${isBest ? '<span class="badge badge-lime">RECOMMENDED</span>' : r.hits.length ? '<span class="badge badge-warn">AFFECTED</span>' : ""}
+            </div>
+            <div class="tiny muted">${r.distanceKm} km · ~${r.durationMin} min (free-flow) · ${escapeHtml(hitText)}</div>
+          </div>`;
+      })
+      .join("");
+
+    const single = a.routes.length === 1
+      ? '<p class="tiny muted">OSRM returned only one route for this trip, so no alternative is available.</p>'
+      : "";
+
+    box.innerHTML = `
+      <p class="tiny" style="margin: 10px 0 8px;"><strong>${escapeHtml(routeCheck.from.label)} → ${escapeHtml(routeCheck.to.label)}</strong></p>
+      <div class="stack" style="gap: 8px;">${rows}</div>
+      ${single}
+      <div class="advice-box ${a.primaryAffected && a.recommendedIndex === 0 ? "over" : ""}" style="margin-top: 10px;">${escapeHtml(a.explanation)}</div>
+      <p class="tiny muted" style="margin-top: 8px;">Routes and times: OSRM public router (OpenStreetMap data, no live traffic). Incidents: simulated or unverified reports.</p>`;
+  }
+
+  function renderUser(user) {
+    const chip = el("userChip");
+    if (!user) {
+      chip.hidden = true;
+      return;
+    }
+    chip.hidden = false;
+    el("userName").textContent = user.name;
+    const img = el("userAvatar");
+    if (user.picture) {
+      img.src = user.picture;
+      img.hidden = false;
+      el("userInitial").hidden = true;
+    } else {
+      img.hidden = true;
+      el("userInitial").hidden = false;
+      el("userInitial").textContent = (user.name || "G").charAt(0).toUpperCase();
+    }
+  }
+
+  function renderPicker(mode, pickupPoint, destPoint, busyText) {
+    document.querySelectorAll("[data-pick-mode]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.pickMode === mode);
+    });
+    const status = el("pickerStatus");
+    if (busyText) {
+      status.textContent = busyText;
+      return;
+    }
+    const a = pickupPoint ? pickupPoint.label : "not set";
+    const b = destPoint ? destPoint.label : "not set";
+    status.textContent = `A (pickup): ${a} · B (destination): ${b}. Now setting ${mode === "pickup" ? "A · pickup" : "B · destination"}.`;
+  }
+
+  function renderPlaceResults(results, onChoose) {
+    const wrap = el("placeResults");
+    if (!results) {
+      wrap.innerHTML = "";
+      return;
+    }
+    if (!results.length) {
+      wrap.innerHTML = '<div class="tiny muted">No places found. Try a nearby landmark or tap the map.</div>';
+      return;
+    }
+    wrap.innerHTML = results
+      .map(
+        (r, i) => `<button type="button" class="place-result" role="option" data-place-idx="${i}">
+          <strong>${escapeHtml(r.label)}</strong><span class="tiny muted">${escapeHtml(r.full)}</span></button>`
+      )
+      .join("");
+    wrap.querySelectorAll("[data-place-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => onChoose(results[Number(btn.dataset.placeIdx)]));
+    });
+  }
+
   function renderDemoModal(demoIndex, tour) {
     const step = tour[demoIndex];
     el("demoStepEyebrow").textContent = step.stepLabel;
@@ -433,7 +620,8 @@
     el("demoNote").textContent = step.note;
     el("demoProgress").innerHTML = tour.map((_, i) => `<span class="${i <= demoIndex ? "on" : ""}"></span>`).join("");
     el("demoPrevBtn").disabled = demoIndex === 0;
-    el("demoNextBtn").textContent = demoIndex === tour.length - 1 ? "Finish" : "Next";
+    el("demoRestartBtn").disabled = demoIndex === 0;
+    el("demoNextBtn").textContent = demoIndex === tour.length - 1 ? "Finish Demo" : "Next";
   }
 
   root.RAASTA = root.RAASTA || {};
@@ -451,6 +639,11 @@
     renderIncidents,
     renderAgent,
     renderBudget,
-    renderDemoModal
+    renderDemoModal,
+    renderHomeExtras,
+    renderRouteCheck,
+    renderUser,
+    renderPicker,
+    renderPlaceResults
   };
 })(window);
